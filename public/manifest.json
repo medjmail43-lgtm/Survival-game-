@@ -1,0 +1,10 @@
+{
+  "name": "Eclipse – The Forgotten Wilds",
+  "short_name": "Eclipse",
+  "description": "Open-world 3D fantasy survival game built with Three.js and WebGL.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#080c11",
+  "theme_color": "#080c11"
+}

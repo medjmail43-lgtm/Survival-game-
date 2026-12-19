@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Cinzel", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-eclipse-gold: #c9a461;
+  --color-eclipse-amber: #e2b86f;
+  --color-eclipse-cyan: #6ec4c7;
+  --color-eclipse-obsidian: #080c11;
+  --color-eclipse-slate: #101720;
+  --color-eclipse-ivory: #ebe6dc;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #080c11;
+    font-family: var(--font-sans);
+    touch-action: none;
+    overscroll-behavior: none;
+  }
+
+  canvas {
+    display: block;
+    outline: none;
+  }
+}
+
+/* Custom hairline range sliders for Settings */
+input[type="range"].eclipse-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  background: rgba(235, 230, 220, 0.22);
+  border-radius: 999px;
+  outline: none;
+}
+
+input[type="range"].eclipse-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #e2b86f;
+  border: 2px solid #0b1016;
+  cursor: pointer;
+}
+
+input[type="range"].eclipse-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #e2b86f;
+  border: 2px solid #0b1016;
+  cursor: pointer;
+}

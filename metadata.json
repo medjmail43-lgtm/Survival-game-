@@ -1,0 +1,6 @@
+{
+  "name": "Eclipse – The Forgotten Wilds",
+  "description": "A first-person 3D open-world fantasy survival game featuring an enchanted forest, crystal lake, ancient ruins, dark caves, and misty mountain ridges.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
