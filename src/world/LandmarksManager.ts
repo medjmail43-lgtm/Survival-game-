@@ -33,12 +33,36 @@ export class LandmarksManager {
     });
 
     const darkCaveMat = new THREE.MeshStandardMaterial({
-      map: textures.stoneGranite.map,
-      normalMap: textures.stoneGranite.normalMap,
-      roughnessMap: textures.stoneGranite.roughnessMap,
-      roughness: 0.95,
-      metalness: 0.04,
-      color: '#343842',
+      map: textures.basalt.map,
+      normalMap: textures.basalt.normalMap,
+      roughnessMap: textures.basalt.roughnessMap,
+      roughness: 0.86,
+      metalness: 0.14,
+      color: '#4f525e',
+    });
+
+    const sandstoneMat = new THREE.MeshStandardMaterial({
+      map: textures.sandstone.map,
+      normalMap: textures.sandstone.normalMap,
+      roughnessMap: textures.sandstone.roughnessMap,
+      roughness: 0.9,
+      metalness: 0.03,
+      color: '#d9b584',
+    });
+
+    const ironMat = new THREE.MeshStandardMaterial({
+      color: '#32363f',
+      metalness: 0.82,
+      roughness: 0.36,
+    });
+
+    const slateRoofMat = new THREE.MeshStandardMaterial({
+      map: textures.slateRoof.map,
+      normalMap: textures.slateRoof.normalMap,
+      roughnessMap: textures.slateRoof.roughnessMap,
+      roughness: 0.68,
+      metalness: 0.22,
+      color: '#5c6678',
     });
 
     const runeMat = new THREE.MeshStandardMaterial({
@@ -77,12 +101,12 @@ export class LandmarksManager {
     this.buildDarkCaves(terrain, darkCaveMat, graniteMat, crystalCyanMat, crystalVioletMat);
     this.buildMountainLookout(terrain, graniteMat, runeMat, crystalCyanMat);
     this.buildTrailWaystones(terrain, stoneMat, runeMat);
-    this.buildAncientCastle(terrain, stoneMat, graniteMat, runeMat, textures);
+    this.buildAncientCastle(terrain, stoneMat, graniteMat, runeMat, slateRoofMat, ironMat, textures);
     this.buildDragonNests(terrain, darkCaveMat, graniteMat);
     this.buildSwampProps(terrain, textures);
-    this.buildSunTemple(terrain, stoneMat, runeMat);
-    this.buildIceCavern(terrain, darkCaveMat, crystalCyanMat);
-    this.buildShadowCrypt(terrain, darkCaveMat, graniteMat, runeMat);
+    this.buildSunTemple(terrain, stoneMat, sandstoneMat, runeMat);
+    this.buildIceCavern(terrain, darkCaveMat, crystalCyanMat, textures);
+    this.buildShadowCrypt(terrain, darkCaveMat, graniteMat, runeMat, ironMat);
     this.buildVolcanicCaldera(terrain, darkCaveMat);
 
     // Register wooden pier walkable platform (aligned with WaterSystem pier at x 26.5..35.8, z 10.7..13.3)
@@ -575,22 +599,33 @@ export class LandmarksManager {
     const g = new THREE.Group();
     g.position.set(lx, ly, lz);
 
-    // Ancient summit stone beacon frame overlooking Crystal Lake
+    // Ancient summit stone beacon frame overlooking Crystal Lake with plinths & buttresses
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.55, 3.2), graniteMat);
+    plinth.position.set(0, 0.2, 0);
+    plinth.receiveShadow = true;
+    g.add(plinth);
     const pGeo = new THREE.BoxGeometry(0.95, 4.4, 0.95);
     const pL = new THREE.Mesh(pGeo, graniteMat);
-    pL.position.set(-2.3, 2.0, 0);
+    pL.position.set(-2.3, 2.35, 0);
     pL.castShadow = true;
     const pR = pL.clone();
     pR.position.x = 2.3;
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.75, 1.15), runeMat);
-    beam.position.set(0, 4.45, 0);
+    const capGeo = new THREE.BoxGeometry(1.32, 0.42, 1.32);
+    const capL = new THREE.Mesh(capGeo, graniteMat);
+    capL.position.set(-2.3, 0.65, 0);
+    const capR = capL.clone();
+    capR.position.x = 2.3;
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.78, 1.25), runeMat);
+    beam.position.set(0, 4.75, 0);
     beam.castShadow = true;
-    g.add(pL, pR, beam);
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.42, 0.95), graniteMat);
+    crest.position.set(0, 5.32, 0);
+    g.add(pL, pR, capL, capR, beam, crest);
 
-    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), crystalMat);
-    orb.position.set(0, 2.6, 0);
+    const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.58, 0), crystalMat);
+    orb.position.set(0, 2.8, 0);
     g.add(orb);
-    this.floatingRelics.push({ mesh: orb, baseY: 2.6, phase: 2.3 });
+    this.floatingRelics.push({ mesh: orb, baseY: 2.8, phase: 2.3 });
 
     const light = new THREE.PointLight('#6cecf2', 11.5, 22, 1.5);
     light.position.set(0, 2.8, 0);
@@ -635,6 +670,8 @@ export class LandmarksManager {
     stoneMat: THREE.Material,
     graniteMat: THREE.Material,
     runeMat: THREE.Material,
+    slateRoofMat: THREE.Material,
+    ironMat: THREE.Material,
     textures: ProceduralTextureSet
   ): void {
     const cx = 108;
@@ -643,14 +680,9 @@ export class LandmarksManager {
     const g = new THREE.Group();
     g.position.set(cx, cy, cz);
 
-    const roofMat = new THREE.MeshStandardMaterial({
-      color: '#252c38',
-      roughness: 0.72,
-      metalness: 0.25,
-    });
     const bannerMat = new THREE.MeshStandardMaterial({
-      color: '#6e1f26',
-      roughness: 0.85,
+      color: '#7a1f28',
+      roughness: 0.88,
       side: THREE.DoubleSide,
     });
     const flameMat = new THREE.MeshStandardMaterial({
@@ -658,53 +690,90 @@ export class LandmarksManager {
       emissive: '#ff5d14',
       emissiveIntensity: 2.2,
     });
+    const slitMat = new THREE.MeshStandardMaterial({
+      color: '#0e1116',
+      roughness: 0.95,
+    });
     const woodMat = new THREE.MeshStandardMaterial({
       map: textures.woodPlank.map,
+      normalMap: textures.woodPlank.normalMap,
       roughness: 0.86,
       color: '#5a4332',
     });
 
-    // Flagstone courtyard floor
-    const courtyard = new THREE.Mesh(new THREE.BoxGeometry(30, 0.5, 30), graniteMat);
+    // Flagstone courtyard floor + raised outer stone plinth
+    const courtyard = new THREE.Mesh(new THREE.BoxGeometry(31, 0.55, 31), graniteMat);
     courtyard.position.y = 0.05;
     courtyard.receiveShadow = true;
     g.add(courtyard);
     this.platforms.push({
-      minX: cx - 15,
-      maxX: cx + 15,
-      minZ: cz - 15,
-      maxZ: cz + 15,
-      height: cy + 0.3,
+      minX: cx - 15.2,
+      maxX: cx + 15.2,
+      minZ: cz - 15.2,
+      maxZ: cz + 15.2,
+      height: cy + 0.32,
       surface: 'stone',
     });
 
-    // Four corner round towers with conical slate roofs & crenellations
+    // Four corner round towers with slate shingle roofs, stone crenellations, arrow slits & finials
     const towerOffsets: Array<[number, number]> = [
       [-13, -13],
       [13, -13],
       [-13, 13],
       [13, 13],
     ];
+    const merlonGeo = new THREE.BoxGeometry(0.95, 1.05, 0.72);
+    const finialGeo = new THREE.CylinderGeometry(0.05, 0.14, 1.8, 6);
+    const slitGeo = new THREE.BoxGeometry(0.28, 1.65, 0.18);
     for (const [tx, tz] of towerOffsets) {
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 15, 10), stoneMat);
+      const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(3.85, 4.15, 2.2, 12), graniteMat);
+      baseRing.position.set(tx, 1.05, tz);
+      baseRing.receiveShadow = true;
+      g.add(baseRing);
+
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 15, 12), stoneMat);
       tower.position.set(tx, 7.2, tz);
       tower.castShadow = true;
       tower.receiveShadow = true;
       g.add(tower);
 
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(4.1, 6.2, 10), roofMat);
-      roof.position.set(tx, 17.6, tz);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(3.82, 3.45, 1.15, 12), graniteMat);
+      rim.position.set(tx, 14.3, tz);
+      g.add(rim);
+
+      // Tower battlements
+      for (let m = 0; m < 8; m++) {
+        const a = (m / 8) * Math.PI * 2;
+        const merlon = new THREE.Mesh(merlonGeo, graniteMat);
+        merlon.position.set(tx + Math.cos(a) * 3.42, 15.35, tz + Math.sin(a) * 3.42);
+        merlon.rotation.y = -a + Math.PI * 0.5;
+        g.add(merlon);
+      }
+
+      // Recessed arrow-slit windows facing outward
+      for (let w = 0; w < 2; w++) {
+        const wy = 6.2 + w * 4.4;
+        const sFront = new THREE.Mesh(slitGeo, slitMat);
+        sFront.position.set(tx, wy, tz + (tz > 0 ? 3.35 : -3.35));
+        const sSide = new THREE.Mesh(slitGeo, slitMat);
+        sSide.position.set(tx + (tx > 0 ? 3.35 : -3.35), wy, tz);
+        sSide.rotation.y = Math.PI * 0.5;
+        g.add(sFront, sSide);
+      }
+
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(4.25, 6.4, 12), slateRoofMat);
+      roof.position.set(tx, 17.8, tz);
       roof.castShadow = true;
       g.add(roof);
 
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(3.65, 3.4, 1.1, 10), graniteMat);
-      rim.position.set(tx, 14.3, tz);
-      g.add(rim);
+      const finial = new THREE.Mesh(finialGeo, ironMat);
+      finial.position.set(tx, 21.6, tz);
+      g.add(finial);
 
       this.colliders.push({ x: cx + tx, z: cz + tz, radius: 3.55, tag: 'castle_tower' });
     }
 
-    // Curtain walls (south wall has an open arched gatehouse facing the path)
+    // Curtain walls with stone buttresses & crenellated parapets
     const wallNorth = new THREE.Mesh(new THREE.BoxGeometry(22, 8.6, 2.2), stoneMat);
     wallNorth.position.set(0, 4.1, -13);
     wallNorth.castShadow = true;
@@ -717,14 +786,56 @@ export class LandmarksManager {
     wallEast.castShadow = true;
     g.add(wallNorth, wallWest, wallEast);
 
-    // South gatehouse flanking segments + upper arch bridge
-    const gateL = new THREE.Mesh(new THREE.BoxGeometry(7.2, 8.6, 2.6), stoneMat);
-    gateL.position.set(-7.4, 4.1, 13);
+    const buttressGeo = new THREE.BoxGeometry(1.15, 7.6, 0.95);
+    for (const off of [-6.5, 0, 6.5]) {
+      const bmN = new THREE.Mesh(buttressGeo, graniteMat);
+      bmN.position.set(off, 3.6, -14.35);
+      const bmW = new THREE.Mesh(buttressGeo, graniteMat);
+      bmW.position.set(-14.35, 3.6, off);
+      bmW.rotation.y = Math.PI * 0.5;
+      const bmE = new THREE.Mesh(buttressGeo, graniteMat);
+      bmE.position.set(14.35, 3.6, off);
+      bmE.rotation.y = Math.PI * 0.5;
+      g.add(bmN, bmW, bmE);
+
+      const mN = new THREE.Mesh(merlonGeo, graniteMat);
+      mN.position.set(off, 8.92, -13.75);
+      const mW = new THREE.Mesh(merlonGeo, graniteMat);
+      mW.position.set(-13.75, 8.92, off);
+      mW.rotation.y = Math.PI * 0.5;
+      const mE = new THREE.Mesh(merlonGeo, graniteMat);
+      mE.position.set(13.75, 8.92, off);
+      mE.rotation.y = Math.PI * 0.5;
+      g.add(mN, mW, mE);
+    }
+
+    // South gatehouse flanking segments + arch bridge + raised iron portcullis bars
+    const gateL = new THREE.Mesh(new THREE.BoxGeometry(7.2, 8.8, 2.8), stoneMat);
+    gateL.position.set(-7.4, 4.2, 13);
     const gateR = gateL.clone();
     gateR.position.x = 7.4;
-    const gateArch = new THREE.Mesh(new THREE.BoxGeometry(8.2, 3.0, 2.8), stoneMat);
-    gateArch.position.set(0, 7.6, 13);
-    g.add(gateL, gateR, gateArch);
+    const gateArch = new THREE.Mesh(new THREE.BoxGeometry(8.4, 3.1, 3.0), stoneMat);
+    gateArch.position.set(0, 7.65, 13);
+    const gateTrim = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.55, 3.35), graniteMat);
+    gateTrim.position.set(0, 9.2, 13);
+    g.add(gateL, gateR, gateArch, gateTrim);
+
+    // Partially raised iron portcullis teeth
+    const barGeo = new THREE.CylinderGeometry(0.065, 0.065, 2.2, 6);
+    for (let bx = -2.4; bx <= 2.4; bx += 0.8) {
+      const bar = new THREE.Mesh(barGeo, ironMat);
+      bar.position.set(bx, 5.2, 13.05);
+      g.add(bar);
+    }
+    const crossBar = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.14, 0.14), ironMat);
+    crossBar.position.set(0, 5.4, 13.05);
+    g.add(crossBar);
+
+    for (const mx of [-8.8, -5.6, -2.6, 0, 2.6, 5.6, 8.8]) {
+      const mS = new THREE.Mesh(merlonGeo, graniteMat);
+      mS.position.set(mx, 9.75, 14.0);
+      g.add(mS);
+    }
 
     // Colliders along curtain walls
     for (let s = -9; s <= 9; s += 4.5) {
@@ -735,45 +846,70 @@ export class LandmarksManager {
     this.colliders.push({ x: cx - 7.4, z: cz + 13, radius: 3.1, tag: 'castle_wall' });
     this.colliders.push({ x: cx + 7.4, z: cz + 13, radius: 3.1, tag: 'castle_wall' });
 
-    // Central Royal Keep + grand banner + ancient wooden doors
+    // Central Royal Keep with buttresses, slate shingle roof, spire, framed oak door & windows
+    const keepBase = new THREE.Mesh(new THREE.BoxGeometry(12.6, 1.8, 11.6), graniteMat);
+    keepBase.position.set(0, 0.9, -3.5);
+    g.add(keepBase);
     const keep = new THREE.Mesh(new THREE.BoxGeometry(11.5, 17, 10.5), stoneMat);
     keep.position.set(0, 8.4, -3.5);
     keep.castShadow = true;
     keep.receiveShadow = true;
     g.add(keep);
 
-    const keepRoof = new THREE.Mesh(new THREE.ConeGeometry(8.5, 6.5, 4), roofMat);
-    keepRoof.position.set(0, 20.1, -3.5);
+    for (const kx of [-4.8, 4.8]) {
+      const kb = new THREE.Mesh(new THREE.BoxGeometry(1.1, 14.2, 1.1), graniteMat);
+      kb.position.set(kx, 7.1, 1.75);
+      const kw = new THREE.Mesh(slitGeo, slitMat);
+      kw.position.set(kx * 0.55, 12.2, 1.82);
+      g.add(kb, kw);
+    }
+
+    const keepRoof = new THREE.Mesh(new THREE.ConeGeometry(8.9, 6.8, 4), slateRoofMat);
+    keepRoof.position.set(0, 20.3, -3.5);
     keepRoof.rotation.y = Math.PI * 0.25;
     keepRoof.castShadow = true;
-    g.add(keepRoof);
+    const keepSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.22, 2.8, 6), ironMat);
+    keepSpire.position.set(0, 24.8, -3.5);
+    g.add(keepRoof, keepSpire);
 
+    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(4.0, 5.2, 0.65), graniteMat);
+    doorFrame.position.set(0, 2.6, 1.75);
     const door = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.6, 0.35), woodMat);
-    door.position.set(0, 2.3, 1.8);
-    g.add(door);
+    door.position.set(0, 2.3, 1.95);
+    const doorStrap1 = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.16, 0.42), ironMat);
+    doorStrap1.position.set(0, 1.5, 1.97);
+    const doorStrap2 = doorStrap1.clone();
+    doorStrap2.position.y = 3.2;
+    g.add(doorFrame, door, doorStrap1, doorStrap2);
 
     const keepRune = new THREE.Mesh(new THREE.OctahedronGeometry(1.05, 0), runeMat);
-    keepRune.position.set(0, 9.2, 2.0);
+    keepRune.position.set(0, 9.2, 2.25);
     g.add(keepRune);
     this.floatingRelics.push({ mesh: keepRune, baseY: 9.2, phase: 2.1 });
 
-    // Crimson castle banners flanking the gatehouse
-    const bannerGeo = new THREE.PlaneGeometry(1.2, 4.2);
+    // Crimson castle banners with iron hanging rods flanking the gatehouse
+    const bannerGeo = new THREE.PlaneGeometry(1.3, 4.4);
+    const rodGeo = new THREE.CylinderGeometry(0.06, 0.06, 1.7, 6);
+    rodGeo.rotateZ(Math.PI * 0.5);
     for (const bx of [-4.6, 4.6]) {
       const b = new THREE.Mesh(bannerGeo, bannerMat);
-      b.position.set(bx, 5.2, 14.45);
-      g.add(b);
+      b.position.set(bx, 5.2, 14.55);
+      const rod = new THREE.Mesh(rodGeo, ironMat);
+      rod.position.set(bx, 7.42, 14.55);
+      g.add(b, rod);
     }
 
-    // Two courtyard fire braziers
+    // Two courtyard fire braziers with iron bowls
     for (const bx of [-4.2, 4.2]) {
-      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 1.4, 7), graniteMat);
-      stand.position.set(bx, 0.9, 6.5);
-      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 6), flameMat);
-      flame.position.set(bx, 1.85, 6.5);
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 1.35, 8), graniteMat);
+      stand.position.set(bx, 0.85, 6.5);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.4, 0.36, 8), ironMat);
+      bowl.position.set(bx, 1.62, 6.5);
+      const flame = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.78, 6), flameMat);
+      flame.position.set(bx, 2.05, 6.5);
       const light = new THREE.PointLight('#ff9a48', 9.0, 20, 1.5);
-      light.position.set(bx, 2.2, 6.5);
-      g.add(stand, flame, light);
+      light.position.set(bx, 2.3, 6.5);
+      g.add(stand, bowl, flame, light);
       this.glowLights.push({ light, baseIntensity: 9.0, phase: bx });
     }
 
@@ -862,13 +998,42 @@ export class LandmarksManager {
         g.add(rib);
       }
 
+      // Darkened scorched ash nest floor mound beneath eggs
+      const ashBed = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 6.0, 0.48, 12), charMat);
+      ashBed.position.y = 0.08;
+      ashBed.receiveShadow = true;
+      g.add(ashBed);
+
+      // Colossal horned dragon skull & jawbone resting on the rim
+      const skullGroup = new THREE.Group();
+      const cranium = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), boneMat);
+      cranium.scale.set(0.95, 0.78, 1.25);
+      const snout = new THREE.Mesh(new THREE.ConeGeometry(0.68, 2.1, 6), boneMat);
+      snout.rotation.x = Math.PI * 0.5;
+      snout.position.set(0, -0.05, 1.55);
+      const jaw = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.28, 1.85), boneMat);
+      jaw.position.set(0, -0.58, 1.22);
+      jaw.rotation.x = 0.22;
+      const hornGeo = new THREE.ConeGeometry(0.2, 1.9, 5);
+      const hL = new THREE.Mesh(hornGeo, boneMat);
+      hL.position.set(-0.62, 0.68, -0.65);
+      hL.rotation.set(-0.78, 0, 0.35);
+      const hR = hL.clone();
+      hR.position.x = 0.62;
+      hR.rotation.z = -0.35;
+      skullGroup.add(cranium, snout, jaw, hL, hR);
+      skullGroup.position.set(-4.6, 0.88, -4.4);
+      skullGroup.rotation.set(-0.18, 0.82, 0.08);
+      skullGroup.castShadow = true;
+      g.add(skullGroup);
+
       // Three glowing dragon eggs nestled in the warm center
       const eggGeo = new THREE.SphereGeometry(0.72, 10, 10);
       eggGeo.scale(0.84, 1.24, 0.84);
       const eggPos: Array<[number, number, number]> = [
-        [0, 0.65, 0],
-        [1.15, 0.55, 0.72],
-        [-0.95, 0.58, 0.85],
+        [0, 0.68, 0],
+        [1.15, 0.58, 0.72],
+        [-0.95, 0.62, 0.85],
       ];
       for (const [ex, ey, ez] of eggPos) {
         const egg = new THREE.Mesh(eggGeo, eggMat);
@@ -987,54 +1152,90 @@ export class LandmarksManager {
   private buildSunTemple(
     terrain: TerrainManager,
     stoneMat: THREE.Material,
+    sandMat: THREE.Material,
     runeMat: THREE.Material
   ): void {
     const tx = -228;
     const tz = -24;
     const ty = terrain.getHeightAt(tx, tz);
-    const sandMat = new THREE.MeshStandardMaterial({
-      color: '#c9a168',
-      roughness: 0.88,
-      metalness: 0.04,
-    });
     const goldMat = new THREE.MeshStandardMaterial({
       color: '#e5bc63',
       emissive: '#a87018',
       emissiveIntensity: 0.35,
-      metalness: 0.82,
-      roughness: 0.25,
+      metalness: 0.86,
+      roughness: 0.24,
+    });
+    const bowlEmberMat = new THREE.MeshStandardMaterial({
+      color: '#ff9d3b',
+      emissive: '#ff5212',
+      emissiveIntensity: 1.5,
+      roughness: 0.4,
     });
 
     const g = new THREE.Group();
     g.position.set(tx, ty, tz);
 
-    // Three-tier stepped sandstone pyramid altar
-    const t1 = new THREE.Mesh(new THREE.BoxGeometry(22, 1.4, 22), sandMat);
+    // Three-tier stepped sandstone pyramid altar with bevel trim edges
+    const t1 = new THREE.Mesh(new THREE.BoxGeometry(22.4, 1.4, 22.4), sandMat);
     t1.position.y = 0.6;
-    const t2 = new THREE.Mesh(new THREE.BoxGeometry(15, 1.4, 15), sandMat);
+    t1.receiveShadow = true;
+    const t2 = new THREE.Mesh(new THREE.BoxGeometry(15.4, 1.4, 15.4), sandMat);
     t2.position.y = 2.0;
-    const t3 = new THREE.Mesh(new THREE.BoxGeometry(8.5, 1.5, 8.5), sandMat);
+    t2.receiveShadow = true;
+    const t3 = new THREE.Mesh(new THREE.BoxGeometry(8.8, 1.5, 8.8), sandMat);
     t3.position.y = 3.4;
-    g.add(t1, t2, t3);
+    t3.receiveShadow = true;
+    const altarTrim = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.28, 9.2), goldMat);
+    altarTrim.position.y = 4.18;
+    g.add(t1, t2, t3, altarTrim);
+
+    // Grand sandstone front staircase ascending toward the solar altar
+    for (let s = 0; s < 6; s++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.55, 1.2), sandMat);
+      step.position.set(0, 0.28 + s * 0.62, 12.2 - s * 1.15);
+      step.receiveShadow = true;
+      g.add(step);
+    }
+
+    // Fluted solar colonnade ringing the second terrace
+    for (const cx of [-6.4, 6.4]) {
+      for (const cz of [-6.4, 0, 6.4]) {
+        const col = this.createRuinedPillar(sandMat, 4.2, cz !== 0);
+        col.position.set(cx, 2.7, cz);
+        col.scale.setScalar(0.68);
+        g.add(col);
+      }
+    }
 
     this.platforms.push(
-      { minX: tx - 11, maxX: tx + 11, minZ: tz - 11, maxZ: tz + 11, height: ty + 1.3, surface: 'stone' },
-      { minX: tx - 7.5, maxX: tx + 7.5, minZ: tz - 7.5, maxZ: tz + 7.5, height: ty + 2.7, surface: 'stone' },
-      { minX: tx - 4.2, maxX: tx + 4.2, minZ: tz - 4.2, maxZ: tz + 4.2, height: ty + 4.15, surface: 'stone' }
+      { minX: tx - 11.2, maxX: tx + 11.2, minZ: tz - 11.2, maxZ: tz + 11.2, height: ty + 1.3, surface: 'stone' },
+      { minX: tx - 7.7, maxX: tx + 7.7, minZ: tz - 7.7, maxZ: tz + 7.7, height: ty + 2.7, surface: 'stone' },
+      { minX: tx - 4.4, maxX: tx + 4.4, minZ: tz - 4.4, maxZ: tz + 4.4, height: ty + 4.15, surface: 'stone' }
     );
 
-    // Golden Solar Disc rotating above altar
+    // Golden Solar Disc rotating above carved pedestal
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 1.1, 8), sandMat);
+    ped.position.y = 4.7;
+    g.add(ped);
+    const discGroup = new THREE.Group();
     const disc = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.24, 10, 24), goldMat);
-    disc.position.set(0, 6.8, 0);
-    g.add(disc);
-    this.floatingRelics.push({ mesh: disc, baseY: 6.8, phase: 1.2 });
+    const innerSun = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), goldMat);
+    discGroup.add(disc, innerSun);
+    discGroup.position.set(0, 7.1, 0);
+    g.add(discGroup);
+    this.floatingRelics.push({ mesh: discGroup, baseY: 7.1, phase: 1.2 });
 
-    // Corner sandstone obelisks
+    // Corner sandstone obelisks & carved ember bowls (no extra point lights)
     const obCoords: Array<[number, number]> = [[-13, -13], [13, -13], [-13, 13], [13, 13]];
     for (const [ox, oz] of obCoords) {
       const ob = this.createRuneObelisk(runeMat, stoneMat, 5.4);
       ob.position.set(ox, 0, oz);
       g.add(ob);
+      const braz = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.42, 0.72, 7), sandMat);
+      braz.position.set(ox * 0.72, 1.65, oz * 0.72);
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.32, 6, 5), bowlEmberMat);
+      glow.position.set(ox * 0.72, 2.08, oz * 0.72);
+      g.add(braz, glow);
       this.colliders.push({ x: tx + ox, z: tz + oz, radius: 0.78, tag: 'sun_obelisk' });
     }
 
@@ -1054,42 +1255,62 @@ export class LandmarksManager {
   private buildIceCavern(
     terrain: TerrainManager,
     darkCaveMat: THREE.Material,
-    crystalCyanMat: THREE.Material
+    crystalCyanMat: THREE.Material,
+    textures: ProceduralTextureSet
   ): void {
     const ix = -56;
     const iz = -288;
     const iy = terrain.getHeightAt(ix, iz);
     const iceMat = new THREE.MeshPhysicalMaterial({
       color: '#bfe8ff',
+      normalMap: textures.crystalMap.normalMap,
       emissive: '#226688',
-      emissiveIntensity: 0.45,
+      emissiveIntensity: 0.48,
       roughness: 0.14,
-      metalness: 0.15,
+      metalness: 0.22,
       clearcoat: 1.0,
     });
     const g = new THREE.Group();
     g.position.set(ix, iy, iz);
 
-    // Towering glacial vault arch framing entrance
-    const shardGeo = new THREE.ConeGeometry(2.6, 12.5, 6);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 7) * Math.PI;
-      const sx = Math.cos(a) * 8.4;
-      const sy = Math.sin(a) * 6.2;
-      const s = new THREE.Mesh(shardGeo, i % 2 === 0 ? iceMat : darkCaveMat);
-      s.position.set(sx, sy, 0);
-      s.rotation.z = a - Math.PI * 0.5;
-      g.add(s);
-      if (sy < 2.2) {
-        this.colliders.push({ x: ix + sx, z: iz, radius: 1.9, tag: 'ice_arch' });
+    // Multi-rib jagged glacial vault arch framing entrance
+    const shardGeo = new THREE.ConeGeometry(2.4, 12.8, 6);
+    for (let ring = 0; ring < 2; ring++) {
+      const rz = -ring * 4.2;
+      const sc = ring === 0 ? 1.0 : 0.86;
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 8) * Math.PI;
+        const sx = Math.cos(a) * 8.6 * sc;
+        const sy = Math.sin(a) * 6.4 * sc;
+        const s = new THREE.Mesh(shardGeo, (i + ring) % 2 === 0 ? iceMat : darkCaveMat);
+        s.position.set(sx, sy, rz);
+        s.scale.set(sc, 0.92 + (i % 3) * 0.12, sc);
+        s.rotation.set((ring - 0.5) * 0.22, 0, a - Math.PI * 0.5);
+        g.add(s);
+        if (sy < 2.2) {
+          this.colliders.push({ x: ix + sx, z: iz + rz, radius: 1.9, tag: 'ice_arch' });
+        }
       }
     }
 
-    // Glowing frost crystal monolith inside the maw
-    const mono = this.createCrystalCluster(crystalCyanMat, 1.85);
-    mono.position.set(0, 0, -6.5);
+    // Hanging glacial icicles under the arch mouth
+    const icicleGeo = new THREE.ConeGeometry(0.28, 2.8, 5);
+    icicleGeo.rotateX(Math.PI);
+    for (let i = -3; i <= 3; i++) {
+      const ic = new THREE.Mesh(icicleGeo, iceMat);
+      ic.position.set(i * 1.4, 6.2 - Math.abs(i) * 0.55, -0.4 - Math.abs(i % 2) * 1.6);
+      ic.scale.y = 0.7 + (Math.abs(i * 3) % 4) * 0.22;
+      g.add(ic);
+    }
+
+    // Glowing frost crystal monolith mounted on a faceted ice plinth
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.2, 0.9, 6), iceMat);
+    plinth.position.set(0, 0.4, -6.5);
+    g.add(plinth);
+    const mono = this.createCrystalCluster(crystalCyanMat, 1.9);
+    mono.position.set(0, 0.65, -6.5);
     g.add(mono);
-    this.colliders.push({ x: ix, z: iz - 6.5, radius: 1.4, tag: 'frost_crystal' });
+    this.colliders.push({ x: ix, z: iz - 6.5, radius: 1.5, tag: 'frost_crystal' });
 
     const light = new THREE.PointLight('#7ce8ff', 11, 28, 1.5);
     light.position.set(0, 3.2, -5.5);
@@ -1108,7 +1329,8 @@ export class LandmarksManager {
     terrain: TerrainManager,
     darkCaveMat: THREE.Material,
     graniteMat: THREE.Material,
-    runeMat: THREE.Material
+    runeMat: THREE.Material,
+    ironMat: THREE.Material
   ): void {
     const sx = 146;
     const sz = -116;
@@ -1116,16 +1338,45 @@ export class LandmarksManager {
     const g = new THREE.Group();
     g.position.set(sx, sy, sz);
 
-    // Abandoned dungeon mausoleum walls & dark arched entry
+    // Abandoned dungeon mausoleum walls, corner pilasters & pediment lintel
+    const floor = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.4, 12.8), darkCaveMat);
+    floor.position.y = 0.12;
+    floor.receiveShadow = true;
     const wallL = new THREE.Mesh(new THREE.BoxGeometry(2.2, 6.2, 12), graniteMat);
     wallL.position.set(-5.2, 3.0, 0);
     const wallR = wallL.clone();
     wallR.position.x = 5.2;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(13.2, 1.6, 13.0), darkCaveMat);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(13.6, 1.4, 13.4), darkCaveMat);
     roof.position.set(0, 6.5, 0);
+    const pediment = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 7.6, 2.2, 4), darkCaveMat);
+    pediment.position.set(0, 8.2, 0);
+    pediment.rotation.y = Math.PI * 0.25;
+    pediment.scale.set(1.25, 1, 1.25);
     const back = new THREE.Mesh(new THREE.BoxGeometry(12.2, 6.2, 2.2), graniteMat);
     back.position.set(0, 3.0, -5.6);
-    g.add(wallL, wallR, roof, back);
+    g.add(floor, wallL, wallR, roof, pediment, back);
+
+    // Carved flanking portal pilasters & arch lintel
+    for (const px of [-4.1, 4.1]) {
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(1.45, 6.4, 1.65), graniteMat);
+      pilaster.position.set(px, 3.1, 5.9);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.55, 2.0), darkCaveMat);
+      cap.position.set(px, 6.1, 5.9);
+      g.add(pilaster, cap);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(10.2, 1.1, 1.8), graniteMat);
+    lintel.position.set(0, 5.85, 5.9);
+    g.add(lintel);
+
+    // Scattered fallen masonry rubble outside crypt entrance
+    const rubbleGeo = new THREE.DodecahedronGeometry(0.55, 0);
+    for (const [rx, rz, rs] of [[-5.6, 7.4, 1.15], [5.8, 6.9, 0.9], [-2.8, 8.2, 0.65]]) {
+      const rb = new THREE.Mesh(rubbleGeo, graniteMat);
+      rb.position.set(rx, 0.28, rz);
+      rb.scale.set(rs * 1.2, rs * 0.65, rs);
+      rb.rotation.set(0.3, rx, 0.2);
+      g.add(rb);
+    }
 
     this.colliders.push(
       { x: sx - 5.2, z: sz, radius: 2.0, tag: 'crypt_wall' },
@@ -1133,12 +1384,23 @@ export class LandmarksManager {
       { x: sx, z: sz - 5.6, radius: 2.6, tag: 'crypt_wall' }
     );
 
-    // Ancient stone sarcophagus glowing with eerie cyan-violet seal
-    const tomb = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.15, 3.8), darkCaveMat);
-    tomb.position.set(0, 0.58, -1.8);
+    // Stepped ancient stone sarcophagus with iron corner clasps & glowing violet seal
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.35, 4.8), graniteMat);
+    plinth.position.set(0, 0.38, -1.8);
+    const tomb = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.05, 3.8), darkCaveMat);
+    tomb.position.set(0, 1.02, -1.8);
+    const lid = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.26, 4.05), graniteMat);
+    lid.position.set(0, 1.62, -1.8);
     const seal = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 2.4), runeMat);
-    seal.position.set(0, 1.2, -1.8);
-    g.add(tomb, seal);
+    seal.position.set(0, 1.78, -1.8);
+    g.add(plinth, tomb, lid, seal);
+    for (const cx of [-1.22, 1.22]) {
+      for (const cz of [-3.62, 0.02]) {
+        const clasp = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 0.28), ironMat);
+        clasp.position.set(cx, 1.56, cz);
+        g.add(clasp);
+      }
+    }
 
     const light = new THREE.PointLight('#9e7bff', 9, 20, 1.5);
     light.position.set(0, 2.8, -1.2);
@@ -1161,23 +1423,38 @@ export class LandmarksManager {
     const emberMat = new THREE.MeshStandardMaterial({
       color: '#ff6624',
       emissive: '#ff3c00',
-      emissiveIntensity: 1.8,
-      roughness: 0.35,
+      emissiveIntensity: 1.9,
+      roughness: 0.32,
     });
-    // Jagged basalt obsidian spires ringing the molten caldera rim
-    const spireGeo = new THREE.ConeGeometry(2.2, 11.5, 6);
+    // Clustered hexagonal jagged basalt spires ringing the molten caldera rim
+    const hexGeo = new THREE.CylinderGeometry(1.15, 2.35, 11.8, 6);
+    const sideGeo = new THREE.CylinderGeometry(0.65, 1.45, 7.6, 6);
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
       const r = 39 + rng.range(-4, 5);
       const sx = vx + Math.cos(a) * r;
       const sz = vz + Math.sin(a) * r;
       const sy = terrain.getHeightAt(sx, sz);
-      const spire = new THREE.Mesh(spireGeo, i % 4 === 0 ? emberMat : darkCaveMat);
-      spire.position.set(sx, sy + 4.2, sz);
-      spire.scale.set(rng.range(0.75, 1.5), rng.range(0.8, 1.8), rng.range(0.75, 1.5));
-      spire.rotation.set(rng.range(-0.18, 0.18), rng.range(0, 6), rng.range(-0.18, 0.18));
-      g.add(spire);
-      this.colliders.push({ x: sx, z: sz, radius: 1.8, tag: 'basalt_spire' });
+
+      const cluster = new THREE.Group();
+      cluster.position.set(sx, sy - 0.5, sz);
+      const sScale = rng.range(0.85, 1.55);
+      cluster.scale.set(sScale, rng.range(0.85, 1.65), sScale);
+      cluster.rotation.set(rng.range(-0.14, 0.14), rng.range(0, 6), rng.range(-0.14, 0.14));
+
+      const main = new THREE.Mesh(hexGeo, darkCaveMat);
+      main.position.y = 5.4;
+      const flank = new THREE.Mesh(sideGeo, i % 3 === 0 ? emberMat : darkCaveMat);
+      flank.position.set(1.65, 3.4, 0.45);
+      flank.rotation.z = -0.22;
+      const flank2 = new THREE.Mesh(sideGeo, darkCaveMat);
+      flank2.position.set(-1.35, 2.9, -0.75);
+      flank2.rotation.z = 0.2;
+      flank2.scale.setScalar(0.8);
+      cluster.add(main, flank, flank2);
+      g.add(cluster);
+
+      this.colliders.push({ x: sx, z: sz, radius: 2.1 * sScale, tag: 'basalt_spire' });
     }
     this.group.add(g);
   }

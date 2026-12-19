@@ -41,7 +41,7 @@ export class WorldManager {
     this.water = new WaterSystem(this.terrain, textures);
     this.landmarks = new LandmarksManager(this.terrain, textures);
     this.vegetation = new VegetationManager(this.terrain, textures, isMobile);
-    this.biomeFlora = new BiomeFlora(this.terrain, isMobile);
+    this.biomeFlora = new BiomeFlora(this.terrain, textures, isMobile);
     this.particles = new AtmosphereParticles(this.terrain, textures, isMobile);
     this.minimapDataUrl = this.terrain.generateMinimapDataUrl(512);
 

@@ -150,7 +150,12 @@ export default function App() {
         inputRef.current = game.inputManager;
         setMinimapUrl(game.minimapDataUrl);
         setGraphicsConfig({ ...game.graphicsManager.config });
-        game.applySettings(settings);
+        game.applySettings({
+          sensitivity: settings.sensitivity,
+          invertY: settings.invertY,
+          muted: settings.muted,
+          volume: settings.volume,
+        });
 
         setBootProgress(92);
         setBootStage('Baking atlas & shaders...');

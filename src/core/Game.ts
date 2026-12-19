@@ -84,7 +84,8 @@ export class Game {
     this.world = new WorldManager(this.textures, this.sceneManager.isMobileDevice);
     this.minimapDataUrl = this.world.minimapDataUrl;
     this.sceneManager.scene.add(this.world.group);
-    this.applyGraphicsConfig(this.graphicsManager.config);
+    this.sceneManager.applyGraphicsConfig(this.graphicsManager.config, this.graphicsManager.dynamicRes);
+    this.world.applyGraphicsConfig(this.graphicsManager.config, this.sceneManager.isMobileDevice);
 
     this.inventory = new InventorySystem();
     this.building = new BuildingSystem(this.world.terrain, this.textures);
@@ -630,6 +631,9 @@ export class Game {
   }
 
   private pushHudSnapshot(): void {
+    if (!this.player || !this.playerCamera || !this.inputManager || !this.building || !this.creatures || !this.harvestNodes) {
+      return;
+    }
     const loc = this.world.getLocationAt(this.player.position.x, this.player.position.z);
     const rawHeading = ((-this.playerCamera.yaw * 180) / Math.PI) % 360;
     const headingDeg = (rawHeading + 360) % 360;

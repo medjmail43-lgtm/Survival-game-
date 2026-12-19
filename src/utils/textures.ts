@@ -14,6 +14,9 @@ export interface ProceduralTextureSet {
   particleGlow: THREE.CanvasTexture;
   contactShadow: THREE.CanvasTexture;
   crystalMap: { map: THREE.CanvasTexture; normalMap: THREE.CanvasTexture };
+  sandstone: { map: THREE.CanvasTexture; normalMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture };
+  basalt: { map: THREE.CanvasTexture; normalMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture };
+  slateRoof: { map: THREE.CanvasTexture; normalMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture };
   dispose: () => void;
 }
 
@@ -247,7 +250,7 @@ function createMossyStone(size: number, maxAniso: number, withMoss: boolean) {
   ctxRough.putImageData(imgRough, 0, 0);
   return {
     map: configureTex(new THREE.CanvasTexture(cMap), true, 1, 1, maxAniso),
-    normalMap: configureTex(buildNormalFromHeight(height, size, 4.4), false, 1, 1, maxAniso),
+    normalMap: configureTex(buildNormalFromHeight(height, size, withMoss ? 5.2 : 5.0), false, 1, 1, maxAniso),
     roughnessMap: configureTex(new THREE.CanvasTexture(cRough), false, 1, 1, maxAniso),
   };
 }
@@ -519,6 +522,146 @@ function createRadialTexture(stops: Array<[number, string]>, size = 128): THREE.
   return tex;
 }
 
+function createSandstone(size: number, maxAniso: number) {
+  const [cMap, ctxMap] = makeCanvas(size);
+  const [cRough, ctxRough] = makeCanvas(size);
+  const imgMap = ctxMap.createImageData(size, size);
+  const imgRough = ctxRough.createImageData(size, size);
+  const height = new Float32Array(size * size);
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    const row = Math.floor(v * 5);
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const strata = Math.sin(v * Math.PI * 16 + tileableFbm(u, v, 4, 2, 177) * 2.2) * 0.5 + 0.5;
+      const grain = tileableFbm(u, v, 16, 3, 277);
+      const uShift = (u + (row % 2) * 0.25) % 1;
+      const seamY = Math.min(Math.abs(v * 5 - Math.round(v * 5)), 1);
+      const seamX = Math.min(Math.abs(uShift * 3 - Math.round(uShift * 3)), 1);
+      const seam = clamp(1 - Math.min(seamX * 14, seamY * 12), 0, 1);
+
+      const h = clamp(strata * 0.42 + grain * 0.58 - seam * 0.48, 0, 1);
+      height[y * size + x] = h;
+
+      const shade = 0.72 + h * 0.36;
+      const i = (y * size + x) * 4;
+      imgMap.data[i] = clamp(196 * shade + (strata - 0.5) * 18, 0, 255);
+      imgMap.data[i + 1] = clamp(156 * shade, 0, 255);
+      imgMap.data[i + 2] = clamp(106 * shade - (strata - 0.5) * 12, 0, 255);
+      imgMap.data[i + 3] = 255;
+
+      const roughVal = clamp((0.76 + (1 - h) * 0.2 + seam * 0.12) * 255, 145, 252);
+      imgRough.data[i] = roughVal;
+      imgRough.data[i + 1] = roughVal;
+      imgRough.data[i + 2] = roughVal;
+      imgRough.data[i + 3] = 255;
+    }
+  }
+  ctxMap.putImageData(imgMap, 0, 0);
+  ctxRough.putImageData(imgRough, 0, 0);
+  return {
+    map: configureTex(new THREE.CanvasTexture(cMap), true, 1, 1, maxAniso),
+    normalMap: configureTex(buildNormalFromHeight(height, size, 4.8), false, 1, 1, maxAniso),
+    roughnessMap: configureTex(new THREE.CanvasTexture(cRough), false, 1, 1, maxAniso),
+  };
+}
+
+function createBasalt(size: number, maxAniso: number) {
+  const [cMap, ctxMap] = makeCanvas(size);
+  const [cRough, ctxRough] = makeCanvas(size);
+  const imgMap = ctxMap.createImageData(size, size);
+  const imgRough = ctxRough.createImageData(size, size);
+  const height = new Float32Array(size * size);
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      // Vertical columnar cleavage fractures with chipped obsidian facets
+      const ridge = Math.abs(Math.sin((u + tileableFbm(u, v, 4, 2, 641) * 0.08) * Math.PI * 6));
+      const macro = tileableFbm(u, v, 8, 3, 751);
+      const micro = tileableFbm(u, v, 16, 3, 859);
+      const crack = ridge < 0.14 ? (0.14 - ridge) * 5.0 : 0;
+
+      const h = clamp(macro * 0.55 + micro * 0.45 - crack * 0.5, 0, 1);
+      height[y * size + x] = h;
+
+      const base = 26 + h * 34;
+      const i = (y * size + x) * 4;
+      imgMap.data[i] = clamp(base * 1.04 + crack * 14, 0, 255);
+      imgMap.data[i + 1] = clamp(base * 0.98 + crack * 3, 0, 255);
+      imgMap.data[i + 2] = clamp(base * 1.08, 0, 255);
+      imgMap.data[i + 3] = 255;
+
+      // Volcanic rock contrasts matte ash seams with glossy obsidian-like faces
+      const roughVal = clamp((0.36 + (1 - h) * 0.5 + crack * 0.25) * 255, 78, 245);
+      imgRough.data[i] = roughVal;
+      imgRough.data[i + 1] = roughVal;
+      imgRough.data[i + 2] = roughVal;
+      imgRough.data[i + 3] = 255;
+    }
+  }
+  ctxMap.putImageData(imgMap, 0, 0);
+  ctxRough.putImageData(imgRough, 0, 0);
+  return {
+    map: configureTex(new THREE.CanvasTexture(cMap), true, 1, 1, maxAniso),
+    normalMap: configureTex(buildNormalFromHeight(height, size, 5.6), false, 1, 1, maxAniso),
+    roughnessMap: configureTex(new THREE.CanvasTexture(cRough), false, 1, 1, maxAniso),
+  };
+}
+
+function createSlateRoof(size: number, maxAniso: number) {
+  const [cMap, ctxMap] = makeCanvas(size);
+  const [cRough, ctxRough] = makeCanvas(size);
+  const imgMap = ctxMap.createImageData(size, size);
+  const imgRough = ctxRough.createImageData(size, size);
+  const height = new Float32Array(size * size);
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    const rows = 8;
+    const row = Math.floor(v * rows);
+    const localV = (v * rows) % 1;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const cols = 6;
+      const uShift = (u + (row % 2) * (0.5 / cols)) % 1;
+      const col = Math.floor(uShift * cols);
+      const localU = (uShift * cols) % 1;
+
+      const tileHash = ((Math.imul(row + 17, 73856093) ^ Math.imul(col + 31, 19349663)) >>> 0) / 4294967296;
+      const edgeU = localU < 0.06 || localU > 0.94 ? 1 : 0;
+      const lip = localV < 0.1 ? 1 : 0;
+      const micro = tileableFbm(u, v, 16, 2, 919);
+
+      const h = clamp(0.25 + (1 - localV) * 0.55 + micro * 0.16 - edgeU * 0.35 - lip * 0.25, 0, 1);
+      height[y * size + x] = h;
+
+      const tint = 0.78 + tileHash * 0.34;
+      const base = (36 + h * 26) * tint;
+      const i = (y * size + x) * 4;
+      imgMap.data[i] = clamp(base * 0.92, 0, 255);
+      imgMap.data[i + 1] = clamp(base * 1.0, 0, 255);
+      imgMap.data[i + 2] = clamp(base * 1.18, 0, 255);
+      imgMap.data[i + 3] = 255;
+
+      const roughVal = clamp((0.52 + (1 - h) * 0.28 + edgeU * 0.15) * 255, 110, 240);
+      imgRough.data[i] = roughVal;
+      imgRough.data[i + 1] = roughVal;
+      imgRough.data[i + 2] = roughVal;
+      imgRough.data[i + 3] = 255;
+    }
+  }
+  ctxMap.putImageData(imgMap, 0, 0);
+  ctxRough.putImageData(imgRough, 0, 0);
+  return {
+    map: configureTex(new THREE.CanvasTexture(cMap), true, 2, 2, maxAniso),
+    normalMap: configureTex(buildNormalFromHeight(height, size, 4.6), false, 2, 2, maxAniso),
+    roughnessMap: configureTex(new THREE.CanvasTexture(cRough), false, 2, 2, maxAniso),
+  };
+}
+
 export function createProceduralTextures(maxAniso = 4): ProceduralTextureSet {
   const size = 256;
   const barkOak = createOakBark(size, maxAniso);
@@ -531,6 +674,9 @@ export function createProceduralTextures(maxAniso = 4): ProceduralTextureSet {
   const leafCluster = createLeafClusterTexture(256, maxAniso);
   const pineBranch = createPineBranchTexture(256, maxAniso);
   const crystalMap = createCrystalMap(128, maxAniso);
+  const sandstone = createSandstone(size, maxAniso);
+  const basalt = createBasalt(size, maxAniso);
+  const slateRoof = createSlateRoof(size, maxAniso);
   const particleGlow = createRadialTexture([
     [0, 'rgba(255,255,255,1)'],
     [0.25, 'rgba(255,245,215,0.85)'],
@@ -569,6 +715,15 @@ export function createProceduralTextures(maxAniso = 4): ProceduralTextureSet {
     pineBranch,
     crystalMap.map,
     crystalMap.normalMap,
+    sandstone.map,
+    sandstone.normalMap,
+    sandstone.roughnessMap,
+    basalt.map,
+    basalt.normalMap,
+    basalt.roughnessMap,
+    slateRoof.map,
+    slateRoof.normalMap,
+    slateRoof.roughnessMap,
     particleGlow,
     contactShadow,
   ];
@@ -584,6 +739,9 @@ export function createProceduralTextures(maxAniso = 4): ProceduralTextureSet {
     leafCluster,
     pineBranch,
     crystalMap,
+    sandstone,
+    basalt,
+    slateRoof,
     particleGlow,
     contactShadow,
     dispose: () => {

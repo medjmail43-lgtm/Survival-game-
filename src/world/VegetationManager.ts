@@ -185,13 +185,35 @@ function buildBirchCanopyGeo(): THREE.BufferGeometry {
 function buildBoulderGeo(): THREE.BufferGeometry {
   const geo = new THREE.IcosahedronGeometry(1.0, 2);
   const p = geo.attributes.position;
+  const colors = new Float32Array(p.count * 3);
+  const tmpCol = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
     const y = p.getY(i);
     const z = p.getZ(i);
-    const disp = 0.78 + 0.22 * Math.sin(x * 3.1 + z * 2.4) * Math.cos(y * 2.7);
-    p.setXYZ(i, x * disp * 1.18, y * disp * 0.78, z * disp);
+    // Crisp faceted angular rock ridges + horizontal stratification ledges
+    const ridge1 = Math.abs(Math.sin(x * 2.8 + z * 2.1));
+    const ridge2 = Math.abs(Math.cos(z * 3.1 - y * 2.3));
+    const strata = Math.sin(y * 6.2 + ridge1 * 1.4) * 0.065;
+    const disp = 0.72 + (1 - ridge1) * 0.19 + (1 - ridge2) * 0.14 + strata;
+    // Slightly flatten rock base so boulders sit heavily grounded
+    const yScale = y < -0.25 ? 0.56 : 0.78;
+    const ny = y * disp * yScale;
+    p.setXYZ(i, x * disp * 1.22, ny, z * disp * 1.04);
+
+    // Baked crevice darkening + subtle mossy top tint for strong natural contrast
+    const ao = clamp(0.62 + (ny + 0.5) * 0.42 - ridge1 * 0.16, 0.42, 1.04);
+    const topMoss = clamp((y - 0.35) * 1.6, 0, 1) * 0.28;
+    tmpCol.setRGB(
+      ao * (1 - topMoss) + ao * 0.62 * topMoss,
+      ao * (1 - topMoss) + ao * 0.85 * topMoss,
+      ao * (1 - topMoss) + ao * 0.52 * topMoss
+    );
+    colors[i * 3] = tmpCol.r;
+    colors[i * 3 + 1] = tmpCol.g;
+    colors[i * 3 + 2] = tmpCol.b;
   }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
   return geo;
 }
@@ -267,9 +289,9 @@ export class VegetationManager {
       if (Math.hypot(x - 34, z + 74) < 7.8 + margin) return true;
       // Ashen Citadel Castle plateau
       if (Math.hypot(x - 108, z + 88) < 26 + margin) return true;
-      // Dragon Nests (North & East)
-      if (Math.hypot(x + 116, z + 102) < 18 + margin) return true;
-      if (Math.hypot(x - 132, z - 34) < 18 + margin) return true;
+      // Dragon Nests (Elder Wyrm Roost & Emberwing Nest)
+      if (Math.hypot(x + 148, z + 136) < 22 + margin) return true;
+      if (Math.hypot(x - 168, z - 48) < 20 + margin) return true;
       // Whispering Swamp deep marsh center (uses custom deadwood snags)
       if (Math.hypot(x + 102, z - 88) < 34) return true;
       // Keep Desert, Volcanic, and Frozen regions distinct from lush forest trees
@@ -328,9 +350,10 @@ export class VegetationManager {
       map: textures.stoneMoss.map,
       normalMap: textures.stoneMoss.normalMap,
       roughnessMap: textures.stoneMoss.roughnessMap,
+      vertexColors: true,
       roughness: 0.9,
-      metalness: 0.04,
-      color: '#8b8f8e',
+      metalness: 0.05,
+      color: '#a3a7a2',
     });
 
     // 1. Place Ancient Oaks across the expanded Enchanted Forest
@@ -423,8 +446,8 @@ export class VegetationManager {
       if (Math.hypot(x + 38, z + 36) < 14) continue;
       if (Math.hypot(x + 68, z + 52) < 14) continue;
       if (Math.hypot(x - 108, z + 88) < 22) continue;
-      if (Math.hypot(x + 116, z + 102) < 15) continue;
-      if (Math.hypot(x - 132, z - 34) < 15) continue;
+      if (Math.hypot(x + 148, z + 136) < 18) continue;
+      if (Math.hypot(x - 168, z - 48) < 17) continue;
       if (terrain.getPathWeight(x, z) > 0.3) continue;
       const y = terrain.getHeightAt(x, z);
       const sx = rng.range(0.65, 2.55);
