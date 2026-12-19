@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  BiomeId,
   CircleCollider,
   LocationId,
   SurfaceType,
@@ -8,17 +9,22 @@ import {
 } from '../types/game';
 import type { ProceduralTextureSet } from '../utils/textures';
 import { TerrainManager } from './TerrainManager';
+import { ChunkManager } from './ChunkManager';
 import { WaterSystem } from './WaterSystem';
 import { LandmarksManager } from './LandmarksManager';
 import { VegetationManager } from './VegetationManager';
+import { BiomeFlora } from './BiomeFlora';
 import { AtmosphereParticles } from './AtmosphereParticles';
+import type { GraphicsConfig } from '../graphics/types';
 
 export class WorldManager {
   public readonly group = new THREE.Group();
   public readonly terrain: TerrainManager;
+  public readonly chunks: ChunkManager;
   public readonly water: WaterSystem;
   public readonly landmarks: LandmarksManager;
   public readonly vegetation: VegetationManager;
+  public readonly biomeFlora: BiomeFlora;
   public readonly particles: AtmosphereParticles;
   public readonly minimapDataUrl: string;
 
@@ -27,22 +33,40 @@ export class WorldManager {
   private extraColliders: CircleCollider[] = [];
 
   constructor(textures: ProceduralTextureSet, isMobile = false) {
-    this.terrain = new TerrainManager(textures, isMobile ? 124 : 152);
+    this.terrain = new TerrainManager(textures);
+    // Seamless 8x8 chunk streaming: lower segment density & tighter radius on mobile (Galaxy A05s)
+    this.chunks = new ChunkManager(this.terrain, isMobile ? 20 : 28, isMobile ? 2 : 3);
+    this.chunks.warmUpAround(0, 18, isMobile ? 1 : 2);
+
     this.water = new WaterSystem(this.terrain, textures);
     this.landmarks = new LandmarksManager(this.terrain, textures);
     this.vegetation = new VegetationManager(this.terrain, textures, isMobile);
+    this.biomeFlora = new BiomeFlora(this.terrain, isMobile);
     this.particles = new AtmosphereParticles(this.terrain, textures, isMobile);
     this.minimapDataUrl = this.terrain.generateMinimapDataUrl(512);
 
     this.group.add(
-      this.terrain.mesh,
+      this.chunks.group,
       this.water.group,
       this.landmarks.group,
       this.vegetation.group,
+      this.biomeFlora.group,
       this.particles.group
     );
 
-    this.colliders.push(...this.landmarks.colliders, ...this.vegetation.colliders);
+    this.colliders.push(
+      ...this.landmarks.colliders,
+      ...this.vegetation.colliders,
+      ...this.biomeFlora.colliders
+    );
+  }
+
+  public applyGraphicsConfig(cfg: GraphicsConfig, isMobile: boolean): void {
+    const chunkRad = cfg.viewDistance === 'near' ? 1 : cfg.viewDistance === 'medium' ? (isMobile ? 2 : 2) : isMobile ? 2 : 3;
+    this.chunks.setActiveRadius(chunkRad);
+    this.water.setWaterQuality(cfg.waterQuality);
+    this.vegetation.setQualitySettings(cfg.grassQuality);
+    this.particles.setParticleQuality(cfg.particles);
   }
 
   public setDynamicWorldGeometry(platforms: WalkablePlatform[], colliders: CircleCollider[]): void {
@@ -54,7 +78,6 @@ export class WorldManager {
     let bestH = this.terrain.getHeightAt(x, z);
     let surface = this.terrain.getSurfaceType(x, z, bestH);
 
-    // Check elevated walkable platforms (wooden lake pier, castle courtyard, built floors)
     for (let i = 0; i < this.landmarks.platforms.length; i++) {
       const p = this.landmarks.platforms[i];
       if (x >= p.minX && x <= p.maxX && z >= p.minZ && z <= p.maxZ) {
@@ -76,6 +99,10 @@ export class WorldManager {
     return { height: bestH, surface };
   }
 
+  public getBiomeAt(x: number, z: number): BiomeId {
+    return this.terrain.getBiomeAt(x, z);
+  }
+
   public getSlopeAt(x: number, z: number): number {
     return this.terrain.getSlopeAt(x, z);
   }
@@ -87,8 +114,8 @@ export class WorldManager {
   public findNearestTree(playerPos: THREE.Vector3, lookDir: THREE.Vector3, range = 4.4): CircleCollider | null {
     let best: CircleCollider | null = null;
     let bestDist = Infinity;
-    for (let i = 0; i < this.vegetation.colliders.length; i++) {
-      const c = this.vegetation.colliders[i];
+    for (let i = 0; i < this.colliders.length; i++) {
+      const c = this.colliders[i];
       if (c.tag !== 'tree_oak' && c.tag !== 'tree_pine' && c.tag !== 'tree_birch') continue;
       const dx = c.x - playerPos.x;
       const dz = c.z - playerPos.z;
@@ -123,10 +150,6 @@ export class WorldManager {
     return bestPrompt;
   }
 
-  /**
-   * Smooth circle-vs-circle sliding collision resolution against trees, rocks,
-   * ruins pillars, castle walls, dragon nest rocks, built walls, plus mountain perimeter.
-   */
   public resolveHorizontalCollision(pos: THREE.Vector3, radius: number): void {
     const resolveList = (list: CircleCollider[]) => {
       for (let i = 0; i < list.length; i++) {
@@ -153,7 +176,6 @@ export class WorldManager {
       if (this.extraColliders.length > 0) resolveList(this.extraColliders);
     }
 
-    // Clamp softly within the sculpted outer mountain valley rim
     const r = Math.hypot(pos.x, pos.z);
     if (r > WORLD_RADIUS) {
       const s = WORLD_RADIUS / r;
@@ -171,19 +193,25 @@ export class WorldManager {
     fogDensity: number,
     nightFactor = 0,
     duskFactor = 0,
-    playerPos?: THREE.Vector3
+    playerPos?: THREE.Vector3,
+    activeBiome: BiomeId = 'forest'
   ): void {
+    if (playerPos) {
+      this.chunks.update(playerPos.x, playerPos.z, 1);
+    }
     this.water.update(elapsed, sunDir, sunColor, skyColor, fogColor, fogDensity, nightFactor, duskFactor, playerPos);
     this.landmarks.update(elapsed, nightFactor, playerPos);
     this.vegetation.update(elapsed, nightFactor, duskFactor, sunColor, playerPos);
-    this.particles.update(elapsed, playerPos);
+    this.particles.update(elapsed, playerPos, activeBiome);
   }
 
   public dispose(): void {
+    this.chunks.dispose();
     this.terrain.dispose();
     this.water.dispose();
     this.landmarks.dispose();
     this.vegetation.dispose();
+    this.biomeFlora.dispose();
     this.particles.dispose();
   }
 }

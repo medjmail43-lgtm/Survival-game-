@@ -4,20 +4,20 @@ interface LoadingScreenProps {
 }
 
 /**
- * Polished dark-fantasy launch & loading splash screen featuring the custom
- * Eclipse emblem while the 3D world and procedural map bake smoothly.
+ * Compact dark-fantasy splash & loading screen scaled cleanly for both
+ * short landscape phones (Galaxy A05s) and desktop monitors.
  */
 export function LoadingScreen({ progress, stage }: LoadingScreenProps) {
   return (
     <div
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center p-6 text-[#ebe6dc]"
+      className="fixed inset-0 z-[100] flex max-h-[100dvh] flex-col items-center justify-center overflow-hidden p-4 text-[#ebe6dc]"
       style={{
         background:
           'radial-gradient(circle at 50% 42%, rgba(28, 36, 48, 0.96) 0%, rgba(8, 12, 17, 1) 70%)',
       }}
     >
       {/* Bespoke Eclipse Emblem */}
-      <div className="relative mb-5 flex h-28 w-28 items-center justify-center overflow-hidden rounded-full border border-[#c9a461]/55 shadow-2xl sm:h-32 sm:w-32">
+      <div className="relative mb-3 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-[#c9a461]/55 shadow-2xl sm:mb-4 sm:h-24 sm:w-24 md:h-28 md:w-28">
         <img
           src="./icon.jpg"
           alt="Eclipse emblem"
@@ -26,15 +26,15 @@ export function LoadingScreen({ progress, stage }: LoadingScreenProps) {
         />
       </div>
 
-      <h1 className="font-display text-2xl font-semibold tracking-[0.22em] text-[#f5efe2] sm:text-3xl">
+      <h1 className="font-display text-xl font-semibold tracking-[0.22em] text-[#f5efe2] sm:text-2xl md:text-3xl">
         ECLIPSE
       </h1>
-      <p className="font-display mt-1 text-[11px] tracking-[0.26em] text-[#e2b86f]/85">
+      <p className="font-display mt-0.5 text-[10px] tracking-[0.24em] text-[#e2b86f]/85 sm:text-[11px]">
         THE FORGOTTEN WILDS
       </p>
 
       {/* Smooth hairline progress bar */}
-      <div className="mt-7 w-60 max-w-[78vw] sm:w-72">
+      <div className="mt-4 w-56 max-w-[78vw] sm:mt-6 sm:w-72">
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
           <div
             className="h-full rounded-full transition-transform duration-200 ease-out"
@@ -46,9 +46,9 @@ export function LoadingScreen({ progress, stage }: LoadingScreenProps) {
             }}
           />
         </div>
-        <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-[#ebe6dc]/60">
-          <span>{stage}</span>
-          <span className="tabular-nums text-[#e2b86f]">{Math.round(progress)}%</span>
+        <div className="mt-1.5 flex items-center justify-between font-mono text-[10px] text-[#ebe6dc]/60">
+          <span className="truncate pr-2">{stage}</span>
+          <span className="shrink-0 tabular-nums text-[#e2b86f]">{Math.round(progress)}%</span>
         </div>
       </div>
     </div>

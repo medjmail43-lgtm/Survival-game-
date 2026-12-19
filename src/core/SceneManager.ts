@@ -231,6 +231,39 @@ export class SceneManager {
     return this.maxAnisotropy;
   }
 
+  public applyGraphicsConfig(cfg: import('../graphics/types').GraphicsConfig, dynamicRes: import('../graphics/DynamicResolution').DynamicResolution): void {
+    dynamicRes.apply(this.renderer, cfg.resolutionScale, this.isMobileDevice, this.isSoftwareGl);
+
+    if (this.isSoftwareGl || cfg.shadows === 'off') {
+      this.renderer.shadowMap.enabled = false;
+      this.sunLight.castShadow = false;
+    } else {
+      this.renderer.shadowMap.enabled = true;
+      this.sunLight.castShadow = true;
+      const mapSize = cfg.shadows === 'high' ? 2048 : cfg.shadows === 'medium' ? 1024 : 512;
+      const finalMap = this.isMobileDevice ? Math.min(1024, mapSize) : mapSize;
+      this.sunLight.shadow.mapSize.set(finalMap, finalMap);
+      const d = cfg.shadows === 'high' ? 68 : cfg.shadows === 'medium' ? 48 : 34;
+      this.sunLight.shadow.camera.left = -d;
+      this.sunLight.shadow.camera.right = d;
+      this.sunLight.shadow.camera.top = d;
+      this.sunLight.shadow.camera.bottom = -d;
+      this.sunLight.shadow.camera.updateProjectionMatrix();
+      this.sunLight.shadow.map?.dispose();
+      this.sunLight.shadow.map = null;
+    }
+
+    const farMeters =
+      cfg.viewDistance === 'near'
+        ? this.isMobileDevice ? 225 : 280
+        : cfg.viewDistance === 'medium'
+          ? this.isMobileDevice ? 305 : 390
+          : this.isMobileDevice ? 405 : 560;
+    this.camera.far = farMeters;
+    this.camera.updateProjectionMatrix();
+    this.hemiLight.intensity = cfg.ambientOcclusion === 'off' ? 0.62 : cfg.ambientOcclusion === 'low' ? 0.78 : 0.94;
+  }
+
   public applyGraphicsQuality(quality: GraphicsQuality): void {
     if (this.isSoftwareGl) {
       this.renderer.setPixelRatio(1);
@@ -240,7 +273,6 @@ export class SceneManager {
     }
 
     if (quality === 'low') {
-      // Ultra-light profile tuned for maximum FPS & low RAM on Snapdragon 680 / Galaxy A05s
       this.renderer.setPixelRatio(this.isMobileDevice ? 0.85 : 1);
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;

@@ -104,7 +104,7 @@ export class HarvestNodesManager {
 
     // Dragon Embers at both Dragon Nests
     const emberCoords: Array<[number, number]> = [
-      [-114, -98], [-119, -104], [129, 31], [135, 36],
+      [-145, -132], [-152, -138], [165, 45], [172, 51],
     ];
     for (const [ex, ez] of emberCoords) {
       spawn('Dragon Ember', 'dragon_ember', 1, ex, ez, () => {
@@ -112,6 +112,32 @@ export class HarvestNodesManager {
         const e = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), emberMat);
         e.position.y = 0.35;
         g.add(e);
+        return g;
+      });
+    }
+
+    // Volcanic Obsidian near Cinder Caldera
+    const obsMat = new THREE.MeshStandardMaterial({ color: '#1b1a24', emissive: '#6e2814', emissiveIntensity: 0.45, roughness: 0.25, metalness: 0.4 });
+    const obsCoords: Array<[number, number]> = [[218, 92], [234, 138], [276, 86], [262, 136]];
+    for (const [ox, oz] of obsCoords) {
+      spawn('Volcanic Obsidian', 'obsidian', 1, ox, oz, () => {
+        const g = new THREE.Group();
+        const m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32, 0), obsMat);
+        m.position.y = 0.3;
+        g.add(m);
+        return g;
+      });
+    }
+
+    // Frost Shards around Glacier Maw & Frozen Lake
+    const frostMat = new THREE.MeshStandardMaterial({ color: '#9ee8ff', emissive: '#2ca8d6', emissiveIntensity: 0.9, roughness: 0.16 });
+    const frostCoords: Array<[number, number]> = [[-52, -280], [-60, -286], [10, -238], [26, -264]];
+    for (const [fx, fz] of frostCoords) {
+      spawn('Frost Shard', 'frost_shard', 1, fx, fz, () => {
+        const g = new THREE.Group();
+        const f = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.85, 5), frostMat);
+        f.position.y = 0.42;
+        g.add(f);
         return g;
       });
     }

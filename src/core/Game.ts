@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {
+  BIOME_LABELS,
   BuildPieceType,
   DEFAULT_SETTINGS,
   GameMode,
@@ -25,6 +26,9 @@ import { BuildingSystem } from '../systems/BuildingSystem';
 import { PlayerCamera } from '../player/PlayerCamera';
 import { PlayerController } from '../player/PlayerController';
 import { PlayerHands } from '../player/PlayerHands';
+import { FogOfWar } from '../map/FogOfWar';
+import { GraphicsManager } from '../graphics/GraphicsManager';
+import type { GraphicsConfig, GraphicsPresetId } from '../graphics/types';
 import { clamp } from '../utils/noise';
 
 const _lookDir = new THREE.Vector3();
@@ -43,6 +47,8 @@ export class Game {
   public readonly player: PlayerController;
   public readonly hands: PlayerHands;
   public readonly minimapDataUrl: string;
+  public readonly graphicsManager: GraphicsManager;
+  public readonly fogOfWar: FogOfWar;
 
   private mode: GameMode = 'menu';
   private uiOverlayOpen = false;
@@ -71,10 +77,14 @@ export class Game {
     this.onHudUpdate = onHudUpdate;
 
     this.sceneManager = new SceneManager(container);
+    this.graphicsManager = new GraphicsManager(this.sceneManager.isMobileDevice);
+    this.fogOfWar = new FogOfWar();
+    this.loadDiscoveries();
     this.textures = createProceduralTextures(this.sceneManager.getMaxAnisotropy());
     this.world = new WorldManager(this.textures, this.sceneManager.isMobileDevice);
     this.minimapDataUrl = this.world.minimapDataUrl;
     this.sceneManager.scene.add(this.world.group);
+    this.applyGraphicsConfig(this.graphicsManager.config);
 
     this.inventory = new InventorySystem();
     this.building = new BuildingSystem(this.world.terrain, this.textures);
@@ -215,6 +225,58 @@ export class Game {
       this.resumeGame();
     } else {
       this.pushHudSnapshot();
+    }
+  }
+
+  public applyGraphicsConfig(cfg: GraphicsConfig): void {
+    this.graphicsManager.updateManual(cfg);
+    this.sceneManager.applyGraphicsConfig(this.graphicsManager.config, this.graphicsManager.dynamicRes);
+    this.world.applyGraphicsConfig(this.graphicsManager.config, this.sceneManager.isMobileDevice);
+    this.pushHudSnapshot();
+  }
+
+  public selectGraphicsPreset(preset: GraphicsPresetId): GraphicsConfig {
+    const next = this.graphicsManager.selectPreset(preset);
+    this.sceneManager.applyGraphicsConfig(next, this.graphicsManager.dynamicRes);
+    this.world.applyGraphicsConfig(next, this.sceneManager.isMobileDevice);
+    this.pushHudSnapshot();
+    return next;
+  }
+
+  public restoreGraphicsDefaults(): GraphicsConfig {
+    const next = this.graphicsManager.restoreDefaults();
+    this.sceneManager.applyGraphicsConfig(next, this.graphicsManager.dynamicRes);
+    this.world.applyGraphicsConfig(next, this.sceneManager.isMobileDevice);
+    this.pushHudSnapshot();
+    return next;
+  }
+
+  public getFogOverlayUrl(): string {
+    return this.fogOfWar.getOverlayDataUrl();
+  }
+
+  public getExploredPercent(): number {
+    return this.fogOfWar.getExploredPercent();
+  }
+
+  private loadDiscoveries(): void {
+    try {
+      const raw = localStorage.getItem('eclipse_discoveries_v1');
+      if (!raw) return;
+      const arr = JSON.parse(raw) as LocationId[];
+      if (Array.isArray(arr)) {
+        for (const id of arr) this.discovered.add(id);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  private saveDiscoveries(): void {
+    try {
+      localStorage.setItem('eclipse_discoveries_v1', JSON.stringify(Array.from(this.discovered)));
+    } catch {
+      // ignore storage errors
     }
   }
 
@@ -476,12 +538,14 @@ export class Game {
       this.sceneManager.camera.getWorldDirection(_lookDir);
       this.building.update(this.elapsed, this.player.position, _lookDir, this.inventory);
 
-      // Location discovery check
+      // Location discovery + persistent Fog of War reveal
+      this.fogOfWar.reveal(this.player.position.x, this.player.position.z, 76);
       const loc = this.world.getLocationAt(this.player.position.x, this.player.position.z);
       if (loc.id !== this.lastLocationId) {
         this.lastLocationId = loc.id;
         if (!this.discovered.has(loc.id)) {
           this.discovered.add(loc.id);
+          this.saveDiscoveries();
           this.triggerDiscoveryToast(loc.name, loc.subtitle);
         }
       }
@@ -532,6 +596,14 @@ export class Game {
     }
 
     const focusPos = this.mode === 'menu' ? this.sceneManager.camera.position : this.player.position;
+    const activeBiome = this.world.getBiomeAt(focusPos.x, focusPos.z);
+
+    // Live FPS tracking & adaptive auto-graphics step-down / step-up
+    if (this.graphicsManager.tick(dt)) {
+      this.sceneManager.applyGraphicsConfig(this.graphicsManager.config, this.graphicsManager.dynamicRes);
+      this.world.applyGraphicsConfig(this.graphicsManager.config, this.sceneManager.isMobileDevice);
+    }
+
     this.sceneManager.update(this.elapsed, focusPos, activePlay && this.player.isUnderwater);
     this.world.update(
       this.elapsed,
@@ -542,7 +614,8 @@ export class Game {
       this.sceneManager.fog.density,
       this.sceneManager.nightFactor,
       this.sceneManager.duskFactor,
-      focusPos
+      focusPos,
+      activeBiome
     );
 
     this.sceneManager.render();
@@ -612,8 +685,11 @@ export class Game {
       isUnderwater: this.player.isUnderwater,
       isGrounded: this.player.isGrounded,
       surface: this.player.currentSurface,
+      biome: this.world.getBiomeAt(this.player.position.x, this.player.position.z),
+      biomeName: BIOME_LABELS[this.world.getBiomeAt(this.player.position.x, this.player.position.z)],
       locationId: loc.id,
       locationName: loc.name,
+      discoveredIds: Array.from(this.discovered),
       discoveredCount: this.discovered.size,
       totalLocations: WORLD_LOCATIONS.length,
       position: {
@@ -635,6 +711,7 @@ export class Game {
       activeBuildPiece: this.building.activePiece,
       buildCount: this.building.builtCount,
       creatureCount: this.creatures.getAliveCount(),
+      graphicsStatus: this.graphicsManager.getStatus(),
       webglError: null,
     });
   }

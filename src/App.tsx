@@ -9,6 +9,8 @@ import {
   HudSnapshot,
   WORLD_LOCATIONS,
 } from './types/game';
+import { createDefaultAutoConfig } from './graphics/QualityPresets';
+import type { GraphicsConfig, GraphicsPresetId } from './graphics/types';
 import { MainMenu } from './ui/MainMenu';
 import { HUD } from './ui/HUD';
 import { PauseMenu } from './ui/PauseMenu';
@@ -16,6 +18,15 @@ import { SettingsPanel } from './ui/SettingsPanel';
 import { FullMapOverlay } from './ui/FullMapOverlay';
 import { InventoryPanel } from './ui/InventoryPanel';
 import { LoadingScreen } from './ui/LoadingScreen';
+
+function isTouchPhoneOrTablet(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    (('ontouchstart' in window || navigator.maxTouchPoints > 0) &&
+      Math.min(window.innerWidth, window.innerHeight) < 900)
+  );
+}
 
 const INITIAL_HUD: HudSnapshot = {
   mode: 'menu',
@@ -30,9 +41,12 @@ const INITIAL_HUD: HudSnapshot = {
   isUnderwater: false,
   isGrounded: true,
   surface: 'grass',
+  biome: 'forest',
+  biomeName: 'Enchanted Forest',
   locationId: 'enchanted_forest',
   locationName: 'The Enchanted Forest',
-  discoveredCount: 0,
+  discoveredIds: ['enchanted_forest'],
+  discoveredCount: 1,
   totalLocations: WORLD_LOCATIONS.length,
   position: { x: 0, y: 2, z: 18 },
   headingDeg: 0,
@@ -46,18 +60,17 @@ const INITIAL_HUD: HudSnapshot = {
   buildMode: false,
   activeBuildPiece: 'wall',
   buildCount: 0,
-  creatureCount: 10,
+  creatureCount: 22,
+  graphicsStatus: {
+    fps: 60,
+    avgFrameMs: 16.6,
+    activePreset: 'low',
+    effectiveResolutionScale: 0.8,
+    mode: 'auto',
+    gpuName: 'Detecting...',
+  },
   webglError: null,
 };
-
-function isTouchPhoneOrTablet(): boolean {
-  if (typeof window === 'undefined') return false;
-  return (
-    /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
-    (('ontouchstart' in window || navigator.maxTouchPoints > 0) &&
-      Math.min(window.innerWidth, window.innerHeight) < 900)
-  );
-}
 
 export default function App() {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -66,7 +79,7 @@ export default function App() {
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [bootProgress, setBootProgress] = useState(14);
-  const [bootStage, setBootStage] = useState('Initializing engine...');
+  const [bootStage, setBootStage] = useState('Detecting GPU...');
   const [isLoading, setIsLoading] = useState(true);
   const [minimapUrl, setMinimapUrl] = useState('');
   const [mapOpen, setMapOpen] = useState(false);
@@ -76,11 +89,13 @@ export default function App() {
     const mobile = isTouchPhoneOrTablet();
     return {
       ...DEFAULT_SETTINGS,
-      // Optimized light profile for smooth FPS on Galaxy A05s / Snapdragon 680 + 4GB RAM
       graphics: mobile ? 'low' : 'high',
       showTouchControls: mobile,
     };
   });
+  const [graphicsConfig, setGraphicsConfig] = useState<GraphicsConfig>(() =>
+    createDefaultAutoConfig(isTouchPhoneOrTablet())
+  );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [webglError, setWebglError] = useState<string | null>(null);
 
@@ -98,7 +113,6 @@ export default function App() {
     };
   }, []);
 
-  // Attempt automatic landscape lock smoothly on load/first touch where browser allows
   useEffect(() => {
     if (!isTouchPhoneOrTablet()) return;
     const tryLandscape = () => {
@@ -108,7 +122,7 @@ export default function App() {
         };
         if (orient?.lock) void orient.lock('landscape').catch(() => {});
       } catch {
-        // Native APK already enforces sensorLandscape immediately at launch
+        // Native APK enforces sensorLandscape immediately at launch
       }
     };
     tryLandscape();
@@ -122,24 +136,24 @@ export default function App() {
 
     let cancelled = false;
     setBootProgress(28);
-    setBootStage('Sculpting terrain & rivers...');
+    setBootStage('Streaming 6-biome world...');
 
-    // Defer heavy WebGL world creation by one frame so the branded LoadingScreen paints immediately
     const bootTimer = window.setTimeout(() => {
       if (cancelled) return;
       try {
         setBootProgress(58);
-        setBootStage('Spawning forest, castle & nests...');
+        setBootStage('Sculpting landmarks & ecology...');
         const game = new Game(container, (snapshot) => {
           setHud(snapshot);
         });
         gameRef.current = game;
         inputRef.current = game.inputManager;
         setMinimapUrl(game.minimapDataUrl);
+        setGraphicsConfig({ ...game.graphicsManager.config });
         game.applySettings(settings);
 
         setBootProgress(92);
-        setBootStage('Preparing shaders...');
+        setBootStage('Baking atlas & shaders...');
         window.setTimeout(() => {
           if (cancelled) return;
           setBootProgress(100);
@@ -163,16 +177,13 @@ export default function App() {
       gameRef.current = null;
       inputRef.current = null;
     };
-    // Intentionally initialize WebGL scene once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync overlay pause flag into Game engine whenever Map/Backpack/Settings opens or closes
   useEffect(() => {
     gameRef.current?.setUiOverlayOpen(mapOpen || inventoryOpen || settingsOpen);
   }, [mapOpen, inventoryOpen, settingsOpen]);
 
-  // Global keyboard shortcuts (hotbar 1-6, map, backpack, rotate, gather, axe)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (hud.mode !== 'playing') return;
@@ -222,6 +233,21 @@ export default function App() {
     });
   };
 
+  const applyGraphics = (next: GraphicsConfig) => {
+    setGraphicsConfig(next);
+    gameRef.current?.applyGraphicsConfig(next);
+  };
+
+  const selectPreset = (preset: GraphicsPresetId) => {
+    const next = gameRef.current?.selectGraphicsPreset(preset);
+    if (next) setGraphicsConfig(next);
+  };
+
+  const restoreDefaults = () => {
+    const next = gameRef.current?.restoreGraphicsDefaults();
+    if (next) setGraphicsConfig(next);
+  };
+
   if (webglError) {
     return (
       <div className="flex h-full w-full items-center justify-center bg-[#080c11] p-6 text-center text-[#ebe6dc]">
@@ -237,15 +263,15 @@ export default function App() {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#080c11]">
-      {/* Isolated edge-to-edge WebGL canvas host */}
       <div ref={mountRef} className="absolute inset-0 h-full w-full" />
 
-      {/* Branded Launch / Loading Screen using custom Eclipse emblem */}
       {isLoading && <LoadingScreen progress={bootProgress} stage={bootStage} />}
 
       {!isLoading && hud.mode === 'menu' && !settingsOpen && (
         <MainMenu
           settings={settings}
+          graphicsConfig={graphicsConfig}
+          graphicsStatus={hud.graphicsStatus}
           onStart={() => gameRef.current?.startNewGame()}
           onOpenSettings={() => setSettingsOpen(true)}
           onToggleMute={() => updateSettings({ muted: !settings.muted })}
@@ -280,6 +306,9 @@ export default function App() {
       {hud.mode === 'playing' && mapOpen && (
         <FullMapOverlay
           mapUrl={minimapUrl}
+          fogUrl={gameRef.current?.getFogOverlayUrl() ?? ''}
+          exploredPct={gameRef.current?.getExploredPercent() ?? 10}
+          discoveredIds={hud.discoveredIds}
           playerX={hud.position.x}
           playerZ={hud.position.z}
           headingDeg={hud.headingDeg}
@@ -315,12 +344,16 @@ export default function App() {
       {settingsOpen && (
         <SettingsPanel
           settings={settings}
-          onChange={updateSettings}
+          graphicsConfig={graphicsConfig}
+          graphicsStatus={hud.graphicsStatus}
+          onChangeSettings={updateSettings}
+          onApplyGraphics={applyGraphics}
+          onSelectPreset={selectPreset}
+          onRestoreDefaults={restoreDefaults}
           onClose={() => setSettingsOpen(false)}
         />
       )}
 
-      {/* Landscape-only guard overlay for phones held vertically in browser */}
       {isPortraitMobile && (
         <div
           className="fixed inset-0 z-[120] flex flex-col items-center justify-center p-8 text-center text-[#ebe6dc]"

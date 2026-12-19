@@ -1,8 +1,23 @@
+import type { GraphicsStatus } from '../graphics/types';
+
 export type GameMode = 'menu' | 'playing' | 'paused';
 
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 
-export type SurfaceType = 'grass' | 'dirt' | 'sand' | 'stone' | 'rock' | 'water' | 'wood' | 'cave' | 'swamp';
+export type BiomeId = 'forest' | 'mountain' | 'desert' | 'volcanic' | 'swamp' | 'frozen';
+
+export type SurfaceType =
+  | 'grass'
+  | 'dirt'
+  | 'sand'
+  | 'stone'
+  | 'rock'
+  | 'water'
+  | 'wood'
+  | 'cave'
+  | 'swamp'
+  | 'snow'
+  | 'ash';
 
 export type LocationId =
   | 'enchanted_forest'
@@ -13,7 +28,13 @@ export type LocationId =
   | 'whispering_swamp'
   | 'ancient_castle'
   | 'dragon_nest_north'
-  | 'dragon_nest_east';
+  | 'dragon_nest_east'
+  | 'sun_temple'
+  | 'oasis_hollow'
+  | 'volcanic_caldera'
+  | 'frozen_lake'
+  | 'ice_cavern'
+  | 'shadow_crypt';
 
 export interface LocationInfo {
   id: LocationId;
@@ -22,7 +43,20 @@ export interface LocationInfo {
   x: number;
   z: number;
   radius: number;
-  kind: 'forest' | 'water' | 'ruins' | 'cave' | 'mountain' | 'swamp' | 'castle' | 'dragon';
+  biome: BiomeId;
+  kind:
+    | 'forest'
+    | 'water'
+    | 'ruins'
+    | 'cave'
+    | 'mountain'
+    | 'swamp'
+    | 'castle'
+    | 'dragon'
+    | 'temple'
+    | 'volcano'
+    | 'frozen'
+    | 'dungeon';
 }
 
 export type ItemId =
@@ -37,7 +71,9 @@ export type ItemId =
   | 'hide'
   | 'bone'
   | 'crystal'
-  | 'dragon_ember';
+  | 'dragon_ember'
+  | 'obsidian'
+  | 'frost_shard';
 
 export interface ItemDef {
   id: ItemId;
@@ -60,6 +96,8 @@ export const ITEM_DEFS: Record<ItemId, ItemDef> = {
   bone: { id: 'bone', name: 'Ancient Bone', category: 'material' },
   crystal: { id: 'crystal', name: 'Arcane Crystal', category: 'rare' },
   dragon_ember: { id: 'dragon_ember', name: 'Dragon Ember', category: 'rare' },
+  obsidian: { id: 'obsidian', name: 'Volcanic Obsidian', category: 'rare' },
+  frost_shard: { id: 'frost_shard', name: 'Frost Shard', category: 'rare' },
 };
 
 export type BuildPieceType = 'wall' | 'floor' | 'ramp' | 'campfire' | 'torch';
@@ -132,8 +170,11 @@ export interface HudSnapshot {
   isUnderwater: boolean;
   isGrounded: boolean;
   surface: SurfaceType;
+  biome: BiomeId;
+  biomeName: string;
   locationId: LocationId;
   locationName: string;
+  discoveredIds: LocationId[];
   discoveredCount: number;
   totalLocations: number;
   position: { x: number; y: number; z: number };
@@ -149,6 +190,7 @@ export interface HudSnapshot {
   activeBuildPiece: BuildPieceType;
   buildCount: number;
   creatureCount: number;
+  graphicsStatus: GraphicsStatus;
   webglError: string | null;
 }
 
@@ -159,7 +201,8 @@ export const WORLD_LOCATIONS: LocationInfo[] = [
     subtitle: 'Whispering Canopy Clearing',
     x: 0,
     z: 18,
-    radius: 62,
+    radius: 68,
+    biome: 'forest',
     kind: 'forest',
   },
   {
@@ -169,6 +212,7 @@ export const WORLD_LOCATIONS: LocationInfo[] = [
     x: 52,
     z: 12,
     radius: 46,
+    biome: 'forest',
     kind: 'water',
   },
   {
@@ -178,15 +222,17 @@ export const WORLD_LOCATIONS: LocationInfo[] = [
     x: -38,
     z: -36,
     radius: 34,
+    biome: 'forest',
     kind: 'ruins',
   },
   {
     id: 'dark_caves',
     name: 'The Dark Caves',
     subtitle: 'Hollow of Bioluminescent Stone',
-    x: -72,
-    z: -56,
+    x: -68,
+    z: -52,
     radius: 26,
+    biome: 'mountain',
     kind: 'cave',
   },
   {
@@ -195,16 +241,18 @@ export const WORLD_LOCATIONS: LocationInfo[] = [
     subtitle: 'High Mist Overlook',
     x: 34,
     z: -74,
-    radius: 42,
+    radius: 46,
+    biome: 'mountain',
     kind: 'mountain',
   },
   {
     id: 'whispering_swamp',
     name: 'Whispering Swamp',
     subtitle: 'Mists of the Sunken Hollow',
-    x: -88,
-    z: 54,
-    radius: 48,
+    x: -102,
+    z: 88,
+    radius: 62,
+    biome: 'swamp',
     kind: 'swamp',
   },
   {
@@ -213,28 +261,100 @@ export const WORLD_LOCATIONS: LocationInfo[] = [
     subtitle: 'Fortress of the Forgotten Kings',
     x: 108,
     z: -88,
-    radius: 46,
+    radius: 48,
+    biome: 'mountain',
     kind: 'castle',
+  },
+  {
+    id: 'shadow_crypt',
+    name: 'Shadow Crypt',
+    subtitle: 'Abandoned Dungeon of Bones',
+    x: 146,
+    z: -116,
+    radius: 34,
+    biome: 'mountain',
+    kind: 'dungeon',
   },
   {
     id: 'dragon_nest_north',
     name: 'Elder Wyrm Roost',
     subtitle: 'Scorched Crag of the First Flame',
-    x: -116,
-    z: -102,
-    radius: 34,
+    x: -148,
+    z: -136,
+    radius: 42,
+    biome: 'mountain',
     kind: 'dragon',
   },
   {
     id: 'dragon_nest_east',
     name: 'Emberwing Nest',
     subtitle: 'Volcanic Spire of Ash',
-    x: 132,
-    z: 34,
-    radius: 34,
+    x: 168,
+    z: 48,
+    radius: 40,
+    biome: 'volcanic',
     kind: 'dragon',
   },
+  {
+    id: 'volcanic_caldera',
+    name: 'Cinder Caldera',
+    subtitle: 'Heart of Molten Basalt',
+    x: 248,
+    z: 108,
+    radius: 68,
+    biome: 'volcanic',
+    kind: 'volcano',
+  },
+  {
+    id: 'sun_temple',
+    name: 'Sunken Sun Temple',
+    subtitle: 'Relic of the Scorched Sands',
+    x: -228,
+    z: -24,
+    radius: 52,
+    biome: 'desert',
+    kind: 'temple',
+  },
+  {
+    id: 'oasis_hollow',
+    name: 'Mirage Oasis',
+    subtitle: 'Emerald Spring in the Dunes',
+    x: -186,
+    z: 16,
+    radius: 38,
+    biome: 'desert',
+    kind: 'water',
+  },
+  {
+    id: 'frozen_lake',
+    name: 'Mirror of Frost',
+    subtitle: 'Glacial Expanse of the North',
+    x: 12,
+    z: -252,
+    radius: 62,
+    biome: 'frozen',
+    kind: 'frozen',
+  },
+  {
+    id: 'ice_cavern',
+    name: 'Glacier Maw',
+    subtitle: 'Frozen Crystal Vault',
+    x: -56,
+    z: -288,
+    radius: 38,
+    biome: 'frozen',
+    kind: 'cave',
+  },
 ];
+
+export const BIOME_LABELS: Record<BiomeId, string> = {
+  forest: 'Enchanted Forest',
+  mountain: 'Highland Peaks',
+  desert: 'Sunbaked Barrens',
+  volcanic: 'Ashen Wastes',
+  swamp: 'Whispering Swamp',
+  frozen: 'Frozen Reaches',
+};
 
 export const DEFAULT_SETTINGS: GameSettings = {
   graphics: 'medium',
@@ -246,5 +366,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
 };
 
 export const WATER_LEVEL = -1.15;
-export const WORLD_RADIUS = 228;
-export const TERRAIN_SIZE = 560;
+export const WORLD_RADIUS = 415;
+export const TERRAIN_SIZE = 960;
+export const CHUNK_SIZE = 120; // 8x8 seamless chunks across 960m world
+export const CHUNK_GRID = TERRAIN_SIZE / CHUNK_SIZE;

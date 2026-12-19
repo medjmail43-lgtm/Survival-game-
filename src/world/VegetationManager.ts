@@ -4,6 +4,9 @@ import { CircleCollider, WATER_LEVEL, WORLD_LOCATIONS } from '../types/game';
 import type { TerrainManager } from './TerrainManager';
 import type { ProceduralTextureSet } from '../utils/textures';
 import { SeededRandom, clamp } from '../utils/noise';
+import { sampleBiomeWeights } from './BiomeManager';
+import type { QualityTier3 } from '../graphics/types';
+import { grassDistanceMeters } from '../graphics/QualityPresets';
 
 interface WindUniformRef {
   uTime: { value: number };
@@ -245,7 +248,8 @@ export class VegetationManager {
   private readonly extraTextures: THREE.Texture[] = [];
   private mushMat: THREE.MeshStandardMaterial | null = null;
   private flowerMat: THREE.MeshStandardMaterial | null = null;
-  private readonly detailGroups: Array<{ mesh: THREE.Object3D; cx: number; cz: number; maxDistSq: number }> = [];
+  private readonly detailGroups: Array<{ mesh: THREE.Object3D; cx: number; cz: number; maxDistSq: number; baseDistSq: number }> = [];
+  private grassDistScale = 1.0;
 
   constructor(terrain: TerrainManager, textures: ProceduralTextureSet, isMobile = false) {
     const rng = new SeededRandom(2026);
@@ -267,7 +271,10 @@ export class VegetationManager {
       if (Math.hypot(x + 116, z + 102) < 18 + margin) return true;
       if (Math.hypot(x - 132, z - 34) < 18 + margin) return true;
       // Whispering Swamp deep marsh center (uses custom deadwood snags)
-      if (Math.hypot(x + 88, z - 54) < 28) return true;
+      if (Math.hypot(x + 102, z - 88) < 34) return true;
+      // Keep Desert, Volcanic, and Frozen regions distinct from lush forest trees
+      const bw = sampleBiomeWeights(x, z);
+      if (bw.desert > 0.36 || bw.volcanic > 0.36 || bw.frozen > 0.36) return true;
       // Crystal Lake dock
       if (x > 24 && x < 39 && z > 8 && z < 16) return true;
       // Keep dirt footpaths walkable
@@ -485,7 +492,7 @@ export class VegetationManager {
     grassInst.receiveShadow = !isMobile;
     grassInst.computeBoundingSphere();
     this.group.add(grassInst);
-    this.detailGroups.push({ mesh: grassInst, cx: 0, cz: 8, maxDistSq: 118 * 118 });
+    this.detailGroups.push({ mesh: grassInst, cx: 0, cz: 8, maxDistSq: 118 * 118, baseDistSq: 118 * 118 });
 
     // 6. Bioluminescent Forest Mushrooms & Magical Moon-Blooms
     this.buildGlowingFlora(terrain, rng);
@@ -534,7 +541,7 @@ export class VegetationManager {
     for (let i = 0; i < reedMatrices.length; i++) reedInst.setMatrixAt(i, reedMatrices[i]);
     reedInst.computeBoundingSphere();
     this.group.add(reedInst);
-    this.detailGroups.push({ mesh: reedInst, cx: 52, cz: 12, maxDistSq: 86 * 86 });
+    this.detailGroups.push({ mesh: reedInst, cx: 52, cz: 12, maxDistSq: 86 * 86, baseDistSq: 86 * 86 });
   }
 
   private buildGlowingFlora(terrain: TerrainManager, rng: SeededRandom): void {
@@ -593,8 +600,8 @@ export class VegetationManager {
     flowerInst.computeBoundingSphere();
     this.group.add(mushInst, flowerInst);
     this.detailGroups.push(
-      { mesh: mushInst, cx: 0, cz: 6, maxDistSq: 96 * 96 },
-      { mesh: flowerInst, cx: 0, cz: 6, maxDistSq: 96 * 96 }
+      { mesh: mushInst, cx: 0, cz: 6, maxDistSq: 96 * 96, baseDistSq: 96 * 96 },
+      { mesh: flowerInst, cx: 0, cz: 6, maxDistSq: 96 * 96, baseDistSq: 96 * 96 }
     );
   }
 
@@ -659,9 +666,14 @@ export class VegetationManager {
     if (playerPos) {
       for (const dg of this.detailGroups) {
         const dSq = (dg.cx - playerPos.x) * (dg.cx - playerPos.x) + (dg.cz - playerPos.z) * (dg.cz - playerPos.z);
-        dg.mesh.visible = dSq < dg.maxDistSq;
+        dg.mesh.visible = dSq < dg.baseDistSq * this.grassDistScale;
       }
     }
+  }
+
+  public setQualitySettings(grassTier: QualityTier3): void {
+    const meters = grassDistanceMeters(grassTier);
+    this.grassDistScale = Math.pow(meters / 92, 2);
   }
 
   public dispose(): void {

@@ -80,6 +80,10 @@ export class LandmarksManager {
     this.buildAncientCastle(terrain, stoneMat, graniteMat, runeMat, textures);
     this.buildDragonNests(terrain, darkCaveMat, graniteMat);
     this.buildSwampProps(terrain, textures);
+    this.buildSunTemple(terrain, stoneMat, runeMat);
+    this.buildIceCavern(terrain, darkCaveMat, crystalCyanMat);
+    this.buildShadowCrypt(terrain, darkCaveMat, graniteMat, runeMat);
+    this.buildVolcanicCaldera(terrain, darkCaveMat);
 
     // Register wooden pier walkable platform (aligned with WaterSystem pier at x 26.5..35.8, z 10.7..13.3)
     this.platforms.push({
@@ -788,8 +792,8 @@ export class LandmarksManager {
     graniteMat: THREE.Material
   ): void {
     const nests: Array<{ name: string; x: number; z: number; scale: number }> = [
-      { name: 'Elder Wyrm Roost', x: -116, z: -102, scale: 1.0 },
-      { name: 'Emberwing Nest', x: 132, z: 34, scale: 0.92 },
+      { name: 'Elder Wyrm Roost', x: -148, z: -136, scale: 1.05 },
+      { name: 'Emberwing Nest', x: 168, z: 48, scale: 0.96 },
     ];
 
     const charMat = new THREE.MeshStandardMaterial({
@@ -889,8 +893,8 @@ export class LandmarksManager {
   }
 
   private buildSwampProps(terrain: TerrainManager, textures: ProceduralTextureSet): void {
-    const sx = -88;
-    const sz = 54;
+    const sx = -102;
+    const sz = 88;
     const rng = new SeededRandom(7331);
     const deadwoodMat = new THREE.MeshStandardMaterial({
       map: textures.barkOak.map,
@@ -978,6 +982,204 @@ export class LandmarksManager {
       item.light.intensity =
         item.baseIntensity * nightBoost * (0.86 + Math.sin(elapsed * 2.4 + item.phase) * 0.14);
     }
+  }
+
+  private buildSunTemple(
+    terrain: TerrainManager,
+    stoneMat: THREE.Material,
+    runeMat: THREE.Material
+  ): void {
+    const tx = -228;
+    const tz = -24;
+    const ty = terrain.getHeightAt(tx, tz);
+    const sandMat = new THREE.MeshStandardMaterial({
+      color: '#c9a168',
+      roughness: 0.88,
+      metalness: 0.04,
+    });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: '#e5bc63',
+      emissive: '#a87018',
+      emissiveIntensity: 0.35,
+      metalness: 0.82,
+      roughness: 0.25,
+    });
+
+    const g = new THREE.Group();
+    g.position.set(tx, ty, tz);
+
+    // Three-tier stepped sandstone pyramid altar
+    const t1 = new THREE.Mesh(new THREE.BoxGeometry(22, 1.4, 22), sandMat);
+    t1.position.y = 0.6;
+    const t2 = new THREE.Mesh(new THREE.BoxGeometry(15, 1.4, 15), sandMat);
+    t2.position.y = 2.0;
+    const t3 = new THREE.Mesh(new THREE.BoxGeometry(8.5, 1.5, 8.5), sandMat);
+    t3.position.y = 3.4;
+    g.add(t1, t2, t3);
+
+    this.platforms.push(
+      { minX: tx - 11, maxX: tx + 11, minZ: tz - 11, maxZ: tz + 11, height: ty + 1.3, surface: 'stone' },
+      { minX: tx - 7.5, maxX: tx + 7.5, minZ: tz - 7.5, maxZ: tz + 7.5, height: ty + 2.7, surface: 'stone' },
+      { minX: tx - 4.2, maxX: tx + 4.2, minZ: tz - 4.2, maxZ: tz + 4.2, height: ty + 4.15, surface: 'stone' }
+    );
+
+    // Golden Solar Disc rotating above altar
+    const disc = new THREE.Mesh(new THREE.TorusGeometry(2.1, 0.24, 10, 24), goldMat);
+    disc.position.set(0, 6.8, 0);
+    g.add(disc);
+    this.floatingRelics.push({ mesh: disc, baseY: 6.8, phase: 1.2 });
+
+    // Corner sandstone obelisks
+    const obCoords: Array<[number, number]> = [[-13, -13], [13, -13], [-13, 13], [13, 13]];
+    for (const [ox, oz] of obCoords) {
+      const ob = this.createRuneObelisk(runeMat, stoneMat, 5.4);
+      ob.position.set(ox, 0, oz);
+      g.add(ob);
+      this.colliders.push({ x: tx + ox, z: tz + oz, radius: 0.78, tag: 'sun_obelisk' });
+    }
+
+    const light = new THREE.PointLight('#ffd07a', 10, 28, 1.5);
+    light.position.set(0, 7.2, 0);
+    g.add(light);
+    this.glowLights.push({ light, baseIntensity: 10, phase: 0.7 });
+
+    this.interactiveProps.push({
+      name: 'Sunken Sun Temple — Solar Sanctum',
+      position: new THREE.Vector3(tx, ty + 4.5, tz),
+      radius: 8,
+    });
+    this.group.add(g);
+  }
+
+  private buildIceCavern(
+    terrain: TerrainManager,
+    darkCaveMat: THREE.Material,
+    crystalCyanMat: THREE.Material
+  ): void {
+    const ix = -56;
+    const iz = -288;
+    const iy = terrain.getHeightAt(ix, iz);
+    const iceMat = new THREE.MeshPhysicalMaterial({
+      color: '#bfe8ff',
+      emissive: '#226688',
+      emissiveIntensity: 0.45,
+      roughness: 0.14,
+      metalness: 0.15,
+      clearcoat: 1.0,
+    });
+    const g = new THREE.Group();
+    g.position.set(ix, iy, iz);
+
+    // Towering glacial vault arch framing entrance
+    const shardGeo = new THREE.ConeGeometry(2.6, 12.5, 6);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 7) * Math.PI;
+      const sx = Math.cos(a) * 8.4;
+      const sy = Math.sin(a) * 6.2;
+      const s = new THREE.Mesh(shardGeo, i % 2 === 0 ? iceMat : darkCaveMat);
+      s.position.set(sx, sy, 0);
+      s.rotation.z = a - Math.PI * 0.5;
+      g.add(s);
+      if (sy < 2.2) {
+        this.colliders.push({ x: ix + sx, z: iz, radius: 1.9, tag: 'ice_arch' });
+      }
+    }
+
+    // Glowing frost crystal monolith inside the maw
+    const mono = this.createCrystalCluster(crystalCyanMat, 1.85);
+    mono.position.set(0, 0, -6.5);
+    g.add(mono);
+    this.colliders.push({ x: ix, z: iz - 6.5, radius: 1.4, tag: 'frost_crystal' });
+
+    const light = new THREE.PointLight('#7ce8ff', 11, 28, 1.5);
+    light.position.set(0, 3.2, -5.5);
+    g.add(light);
+    this.glowLights.push({ light, baseIntensity: 11, phase: 2.8 });
+
+    this.interactiveProps.push({
+      name: 'Glacier Maw — Frost Vault',
+      position: new THREE.Vector3(ix, iy + 2.5, iz - 2),
+      radius: 7,
+    });
+    this.group.add(g);
+  }
+
+  private buildShadowCrypt(
+    terrain: TerrainManager,
+    darkCaveMat: THREE.Material,
+    graniteMat: THREE.Material,
+    runeMat: THREE.Material
+  ): void {
+    const sx = 146;
+    const sz = -116;
+    const sy = terrain.getHeightAt(sx, sz);
+    const g = new THREE.Group();
+    g.position.set(sx, sy, sz);
+
+    // Abandoned dungeon mausoleum walls & dark arched entry
+    const wallL = new THREE.Mesh(new THREE.BoxGeometry(2.2, 6.2, 12), graniteMat);
+    wallL.position.set(-5.2, 3.0, 0);
+    const wallR = wallL.clone();
+    wallR.position.x = 5.2;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(13.2, 1.6, 13.0), darkCaveMat);
+    roof.position.set(0, 6.5, 0);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(12.2, 6.2, 2.2), graniteMat);
+    back.position.set(0, 3.0, -5.6);
+    g.add(wallL, wallR, roof, back);
+
+    this.colliders.push(
+      { x: sx - 5.2, z: sz, radius: 2.0, tag: 'crypt_wall' },
+      { x: sx + 5.2, z: sz, radius: 2.0, tag: 'crypt_wall' },
+      { x: sx, z: sz - 5.6, radius: 2.6, tag: 'crypt_wall' }
+    );
+
+    // Ancient stone sarcophagus glowing with eerie cyan-violet seal
+    const tomb = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.15, 3.8), darkCaveMat);
+    tomb.position.set(0, 0.58, -1.8);
+    const seal = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.14, 2.4), runeMat);
+    seal.position.set(0, 1.2, -1.8);
+    g.add(tomb, seal);
+
+    const light = new THREE.PointLight('#9e7bff', 9, 20, 1.5);
+    light.position.set(0, 2.8, -1.2);
+    g.add(light);
+    this.glowLights.push({ light, baseIntensity: 9, phase: 3.4 });
+
+    this.interactiveProps.push({
+      name: 'Shadow Crypt — Sealed Tomb',
+      position: new THREE.Vector3(sx, sy + 2.0, sz),
+      radius: 6,
+    });
+    this.group.add(g);
+  }
+
+  private buildVolcanicCaldera(terrain: TerrainManager, darkCaveMat: THREE.Material): void {
+    const vx = 248;
+    const vz = 108;
+    const rng = new SeededRandom(9001);
+    const g = new THREE.Group();
+    const emberMat = new THREE.MeshStandardMaterial({
+      color: '#ff6624',
+      emissive: '#ff3c00',
+      emissiveIntensity: 1.8,
+      roughness: 0.35,
+    });
+    // Jagged basalt obsidian spires ringing the molten caldera rim
+    const spireGeo = new THREE.ConeGeometry(2.2, 11.5, 6);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const r = 39 + rng.range(-4, 5);
+      const sx = vx + Math.cos(a) * r;
+      const sz = vz + Math.sin(a) * r;
+      const sy = terrain.getHeightAt(sx, sz);
+      const spire = new THREE.Mesh(spireGeo, i % 4 === 0 ? emberMat : darkCaveMat);
+      spire.position.set(sx, sy + 4.2, sz);
+      spire.scale.set(rng.range(0.75, 1.5), rng.range(0.8, 1.8), rng.range(0.75, 1.5));
+      spire.rotation.set(rng.range(-0.18, 0.18), rng.range(0, 6), rng.range(-0.18, 0.18));
+      g.add(spire);
+      this.colliders.push({ x: sx, z: sz, radius: 1.8, tag: 'basalt_spire' });
+    }
+    this.group.add(g);
   }
 
   public dispose(): void {

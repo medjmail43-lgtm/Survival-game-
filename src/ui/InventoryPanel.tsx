@@ -9,6 +9,7 @@ import {
   Leaf,
   Mountain,
   Shield,
+  Snowflake,
   Sparkles,
   Trees,
   X,
@@ -51,6 +52,10 @@ export function ItemIcon({ itemId, className = 'h-5 w-5' }: { itemId: ItemId; cl
       return <Gem className={`${className} text-[#76efff]`} />;
     case 'dragon_ember':
       return <Flame className={`${className} text-[#ff7336]`} />;
+    case 'obsidian':
+      return <Mountain className={`${className} text-[#b06b5a]`} />;
+    case 'frost_shard':
+      return <Snowflake className={`${className} text-[#8be6ff]`} />;
   }
 }
 
@@ -75,15 +80,15 @@ export function InventoryPanel({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl overflow-hidden rounded-lg border border-[#c9a461]/40 text-[#ebe6dc] shadow-2xl"
+        className="flex max-h-[calc(100dvh-20px)] w-full max-w-2xl flex-col overflow-hidden rounded-lg border border-[#c9a461]/40 text-[#ebe6dc] shadow-2xl"
         style={{ backgroundColor: 'rgba(12, 17, 24, 0.97)' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+        <div className="flex shrink-0 items-center justify-between border-b border-white/10 px-4 py-2.5">
           <div className="flex items-center gap-2.5">
             <Backpack className="h-4 w-4 text-[#e2b86f]" />
-            <h2 className="font-display text-base tracking-[0.12em] text-[#f5efe2]">Backpack</h2>
+            <h2 className="font-display text-sm tracking-[0.12em] text-[#f5efe2] sm:text-base">Backpack</h2>
           </div>
           <div className="flex items-center gap-3 text-[11px] font-mono tabular-nums">
             <span className="text-[#e07b6e]">HP {Math.round(health)}/{maxHealth}</span>
@@ -100,7 +105,7 @@ export function InventoryPanel({
         </div>
 
         {/* Item Grid */}
-        <div className="grid max-h-[68vh] grid-cols-2 gap-2 overflow-y-auto p-3 sm:grid-cols-3 sm:gap-2.5 sm:p-4">
+        <div className="grid min-h-0 flex-1 grid-cols-2 gap-2 overflow-y-auto p-3 sm:grid-cols-3 sm:gap-2.5 sm:p-4">
           {entries.map(({ def, count }) => {
             const isFood = def.category === 'food';
             const canUse = isFood && count > 0;

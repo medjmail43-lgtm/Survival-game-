@@ -17,6 +17,10 @@ const KIND_COLOR: Record<LocationInfo['kind'], string> = {
   swamp: '#66eba6',
   castle: '#e8a282',
   dragon: '#ff6433',
+  temple: '#ffd26b',
+  volcano: '#ff5226',
+  frozen: '#9ee6ff',
+  dungeon: '#c4b8e8',
 };
 
 /**
