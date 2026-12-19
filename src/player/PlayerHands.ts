@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 
+import type { EquippedTool } from '../types/game';
+
 /**
  * First-person articulated forearms and hands attached to the camera.
- * Includes mount anchors for Phase 2 tools/weapons (axes, pickaxes, knife, sword, bow).
+ * Includes the starter Forged Axe and Steel Longsword for fast hotbar switching.
  */
 export class PlayerHands {
   public readonly group = new THREE.Group();
@@ -20,9 +22,10 @@ export class PlayerHands {
   private prevPitch = 0;
   private initializedAngles = false;
   private attackTimer = 0;
-  private readonly attackDuration = 0.34;
-  private buildMode = false;
+  private attackDuration = 0.34;
+  private equippedTool: EquippedTool = 'axe';
   private readonly axeGroup: THREE.Group;
+  private readonly swordGroup: THREE.Group;
 
   constructor() {
     const skinMat = new THREE.MeshStandardMaterial({
@@ -60,9 +63,11 @@ export class PlayerHands {
     this.rightArm.position.set(0.34, -0.34, -0.44);
     this.rightArm.rotation.set(0.32, -0.24, 0.18);
 
-    // Mount the starter Forged Survival Axe directly in the player's right hand
+    // Mount both starter Forged Survival Axe and Steel Longsword in the right hand
     this.axeGroup = this.buildStarterAxe();
-    this.rightHandMount.add(this.axeGroup);
+    this.swordGroup = this.buildLongsword();
+    this.swordGroup.visible = false;
+    this.rightHandMount.add(this.axeGroup, this.swordGroup);
 
     this.group.add(this.leftArm, this.rightArm);
     // Keep hands cleanly in view without clipping near plane
@@ -221,14 +226,111 @@ export class PlayerHands {
     return axe;
   }
 
+  private buildLongsword(): THREE.Group {
+    const sword = new THREE.Group();
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: '#d4dce6',
+      roughness: 0.16,
+      metalness: 0.96,
+    });
+    const fullerMat = new THREE.MeshStandardMaterial({
+      color: '#6b7584',
+      roughness: 0.32,
+      metalness: 0.88,
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: '#c9a456',
+      roughness: 0.3,
+      metalness: 0.9,
+    });
+    const gripMat = new THREE.MeshStandardMaterial({
+      color: '#312119',
+      roughness: 0.86,
+      metalness: 0.04,
+    });
+
+    // Leather-wrapped grip + brass wire rings
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.02, 0.18, 8), gripMat);
+    grip.position.set(0, -0.02, 0);
+    sword.add(grip);
+    for (let i = 0; i < 4; i++) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0195, 0.003, 5, 10), brassMat);
+      ring.rotation.x = Math.PI * 0.5;
+      ring.position.set(0, -0.075 + i * 0.036, 0);
+      sword.add(ring);
+    }
+
+    // Faceted brass pommel
+    const pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.032, 0), brassMat);
+    pommel.scale.set(0.95, 1.05, 0.95);
+    pommel.position.set(0, -0.135, 0);
+    sword.add(pommel);
+
+    // Swept crossguard + central rain-guard shield
+    const guardBar = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.026, 0.036), brassMat);
+    guardBar.position.set(0, 0.08, 0);
+    const guardCapL = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.055, 5), brassMat);
+    guardCapL.rotation.z = Math.PI * 0.5;
+    guardCapL.position.set(-0.14, 0.085, 0);
+    const guardCapR = guardCapL.clone();
+    guardCapR.rotation.z = -Math.PI * 0.5;
+    guardCapR.position.x = 0.14;
+    const chape = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.044, 0.042), fullerMat);
+    chape.position.set(0, 0.095, 0);
+    sword.add(guardBar, guardCapL, guardCapR, chape);
+
+    // Beveled tapered longsword blade using ExtrudeGeometry
+    const bladeShape = new THREE.Shape();
+    bladeShape.moveTo(-0.028, 0);
+    bladeShape.lineTo(0.028, 0);
+    bladeShape.lineTo(0.018, 0.68);
+    bladeShape.lineTo(0, 0.84);
+    bladeShape.lineTo(-0.018, 0.68);
+    bladeShape.closePath();
+
+    const bladeGeo = new THREE.ExtrudeGeometry(bladeShape, {
+      depth: 0.01,
+      bevelEnabled: true,
+      bevelSegments: 2,
+      steps: 1,
+      bevelSize: 0.004,
+      bevelThickness: 0.005,
+    });
+    bladeGeo.translate(0, 0, -0.005);
+    const blade = new THREE.Mesh(bladeGeo, steelMat);
+    blade.position.set(0, 0.095, 0);
+    sword.add(blade);
+
+    // Recessed darker fuller groove running up the blade center
+    const fuller = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.54, 0.023), fullerMat);
+    fuller.position.set(0, 0.37, 0);
+    sword.add(fuller);
+
+    // Heroic angled carry ready to slash forward
+    sword.rotation.set(-0.42, 0.22, 0.18);
+    sword.position.set(0.01, -0.02, -0.04);
+    return sword;
+  }
+
   public triggerSwing(): void {
     if (this.attackTimer <= 0.04) {
+      this.attackDuration = this.equippedTool === 'sword' ? 0.26 : 0.34;
       this.attackTimer = this.attackDuration;
     }
   }
 
+  public setEquippedTool(tool: EquippedTool): void {
+    this.equippedTool = tool;
+    this.axeGroup.visible = tool === 'axe';
+    this.swordGroup.visible = tool === 'sword';
+  }
+
+  public getEquippedTool(): EquippedTool {
+    return this.equippedTool;
+  }
+
   public setBuildMode(active: boolean): void {
-    this.buildMode = active;
+    this.setEquippedTool(active ? 'build' : this.equippedTool === 'build' ? 'axe' : this.equippedTool);
   }
 
   public update(
@@ -284,34 +386,53 @@ export class PlayerHands {
       -0.18
     );
 
-    // Snappy diagonal chop/attack swing arc
+    // Distinct attack arc: sweeping horizontal slash for sword, heavy diagonal chop for axe
     let attackRotX = 0;
     let attackRotY = 0;
     let attackRotZ = 0;
     let attackPushZ = 0;
     let attackDropY = 0;
+    let attackShiftX = 0;
     if (this.attackTimer > 0) {
       this.attackTimer = Math.max(0, this.attackTimer - dt);
       const t = 1 - this.attackTimer / this.attackDuration;
-      // Windup (0..0.28) -> fast strike (0.28..0.58) -> smooth recovery (0.58..1)
-      const curve =
-        t < 0.28
-          ? -Math.sin((t / 0.28) * Math.PI * 0.5) * 0.52
-          : t < 0.58
-            ? THREE.MathUtils.lerp(-0.52, 1.15, (t - 0.28) / 0.3)
-            : THREE.MathUtils.lerp(1.15, 0, Math.pow((t - 0.58) / 0.42, 0.85));
-      attackRotX = -curve * 0.95;
-      attackRotY = curve * 0.42;
-      attackRotZ = curve * 0.36;
-      attackPushZ = Math.sin(t * Math.PI) * 0.14;
-      attackDropY = Math.max(0, curve) * -0.08;
+      if (this.equippedTool === 'sword') {
+        // Fast crisp right-to-left sweeping arc
+        const swing =
+          t < 0.22
+            ? -Math.sin((t / 0.22) * Math.PI * 0.5) * 0.65
+            : t < 0.58
+              ? THREE.MathUtils.lerp(-0.65, 1.38, (t - 0.22) / 0.36)
+              : THREE.MathUtils.lerp(1.38, 0, Math.pow((t - 0.58) / 0.42, 0.85));
+        attackRotX = -0.35 * Math.sin(t * Math.PI);
+        attackRotY = swing * 0.82;
+        attackRotZ = -swing * 0.68;
+        attackPushZ = Math.sin(t * Math.PI) * 0.2;
+        attackShiftX = -Math.max(0, swing) * 0.16;
+        attackDropY = Math.sin(t * Math.PI) * 0.04;
+      } else {
+        // Windup (0..0.28) -> fast strike (0.28..0.58) -> smooth recovery (0.58..1)
+        const curve =
+          t < 0.28
+            ? -Math.sin((t / 0.28) * Math.PI * 0.5) * 0.52
+            : t < 0.58
+              ? THREE.MathUtils.lerp(-0.52, 1.15, (t - 0.28) / 0.3)
+              : THREE.MathUtils.lerp(1.15, 0, Math.pow((t - 0.58) / 0.42, 0.85));
+        attackRotX = -curve * 0.95;
+        attackRotY = curve * 0.42;
+        attackRotZ = curve * 0.36;
+        attackPushZ = Math.sin(t * Math.PI) * 0.14;
+        attackDropY = Math.max(0, curve) * -0.08;
+        attackShiftX = -Math.abs(attackRotY) * 0.12;
+      }
     }
 
-    const buildTuckY = this.buildMode ? -0.14 : 0;
-    this.axeGroup.visible = !this.buildMode;
+    const buildTuckY = this.equippedTool === 'build' ? -0.14 : 0;
+    this.axeGroup.visible = this.equippedTool === 'axe';
+    this.swordGroup.visible = this.equippedTool === 'sword';
 
     this.rightArm.position.set(
-      0.34 + this.swayX - Math.abs(attackRotY) * 0.12,
+      0.34 + this.swayX + attackShiftX,
       -0.34 + this.swayY + breath - bobHands + airDip + sprintTuck + swimRaise + attackDropY + buildTuckY,
       -0.44 - swingR * 0.9 - attackPushZ
     );

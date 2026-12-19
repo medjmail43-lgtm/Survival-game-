@@ -56,11 +56,15 @@ const INITIAL_HUD: HudSnapshot = {
   lookPrompt: null,
   timeOfDay: 0.29,
   timeLabel: 'Morning',
-  inventory: { wood: 8, stone: 4, fiber: 3, berries: 2 },
+  inventory: { wood: 14, stone: 8, fiber: 4, berries: 2 },
+  equippedTool: 'axe',
   buildMode: false,
   activeBuildPiece: 'wall',
+  buildMaterial: 'wood',
+  buildRotationDeg: 0,
+  demolishMode: false,
   buildCount: 0,
-  creatureCount: 22,
+  creatureCount: 30,
   graphicsStatus: {
     fps: 60,
     avgFrameMs: 16.6,
@@ -201,13 +205,15 @@ export default function App() {
         setMapOpen(false);
         setInventoryOpen((v) => !v);
       } else if (e.code === 'Digit1' && !mapOpen && !inventoryOpen) {
-        gameRef.current?.setBuildMode(false);
+        gameRef.current?.equipTool('axe');
+      } else if (e.code === 'Digit2' && !mapOpen && !inventoryOpen) {
+        gameRef.current?.equipTool('sword');
       } else if (
-        ['Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(e.code) &&
+        ['Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'].includes(e.code) &&
         !mapOpen &&
         !inventoryOpen
       ) {
-        const idx = Number(e.code.replace('Digit', '')) - 2;
+        const idx = Number(e.code.replace('Digit', '')) - 3;
         if (BUILD_PIECES[idx]) {
           gameRef.current?.selectBuildPiece(BUILD_PIECES[idx].id);
         }
@@ -215,6 +221,10 @@ export default function App() {
         gameRef.current?.toggleBuildMode();
       } else if (e.code === 'KeyR' && !mapOpen && !inventoryOpen) {
         gameRef.current?.rotateBuildPiece();
+      } else if (e.code === 'KeyG' && !mapOpen && !inventoryOpen) {
+        gameRef.current?.toggleBuildMaterial();
+      } else if (e.code === 'KeyX' && !mapOpen && !inventoryOpen) {
+        gameRef.current?.toggleDemolishMode();
       } else if (e.code === 'KeyQ' && !mapOpen && !inventoryOpen) {
         gameRef.current?.cycleBuildPiece();
       } else if (e.code === 'KeyE' && !mapOpen && !inventoryOpen) {
@@ -300,9 +310,11 @@ export default function App() {
             setMapOpen(false);
             setInventoryOpen(true);
           }}
-          onSelectAxe={() => gameRef.current?.setBuildMode(false)}
+          onEquipTool={(tool) => gameRef.current?.equipTool(tool)}
           onSelectBuildPiece={(p) => gameRef.current?.selectBuildPiece(p)}
+          onToggleBuildMaterial={() => gameRef.current?.toggleBuildMaterial()}
           onRotateBuild={() => gameRef.current?.rotateBuildPiece()}
+          onToggleDemolish={() => gameRef.current?.toggleDemolishMode()}
           onPrimaryAction={() => gameRef.current?.performPrimaryAction()}
           onInteract={() => gameRef.current?.performInteract()}
         />

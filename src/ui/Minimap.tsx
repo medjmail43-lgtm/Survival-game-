@@ -21,6 +21,8 @@ const KIND_COLOR: Record<LocationInfo['kind'], string> = {
   volcano: '#ff5226',
   frozen: '#9ee6ff',
   dungeon: '#c4b8e8',
+  village: '#f2c96d',
+  hollow_tree: '#5eeeff',
 };
 
 /**

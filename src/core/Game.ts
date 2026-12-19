@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import {
   BIOME_LABELS,
+  BuildMaterial,
   BuildPieceType,
   DEFAULT_SETTINGS,
+  EquippedTool,
   GameMode,
   GameSettings,
   HudSnapshot,
@@ -62,6 +64,7 @@ export class Game {
   private actionCooldown = 0;
   private fishCooldown = 0;
   private currentTimeOfDay = 0.29; // Always progresses automatically during gameplay
+  private lastWeapon: 'axe' | 'sword' = 'axe';
 
   private rafId = 0;
   private softwareTimerId = 0;
@@ -90,7 +93,11 @@ export class Game {
     this.inventory = new InventorySystem();
     this.building = new BuildingSystem(this.world.terrain, this.textures);
     this.sceneManager.scene.add(this.building.group);
-    this.world.setDynamicWorldGeometry(this.building.placedPlatforms, this.building.placedColliders);
+    this.world.setDynamicWorldGeometry(
+      this.building.placedPlatforms,
+      this.building.placedColliders,
+      this.building.placedBoxColliders
+    );
 
     this.creatures = new CreatureManager(this.world.terrain);
     this.sceneManager.scene.add(this.creatures.group);
@@ -336,20 +343,34 @@ export class Game {
     if (this.building.active) {
       const res = this.building.place(this.inventory);
       if (res.ok) {
-        this.audioManager.playBuildPlace();
-        this.world.setDynamicWorldGeometry(this.building.placedPlatforms, this.building.placedColliders);
+        if (res.demolished) {
+          this.audioManager.playDemolish();
+        } else {
+          this.audioManager.playBuildPlace();
+        }
+        this.world.setDynamicWorldGeometry(
+          this.building.placedPlatforms,
+          this.building.placedColliders,
+          this.building.placedBoxColliders
+        );
       }
       this.pushHudSnapshot();
       return;
     }
 
     if (this.actionCooldown > 0) return;
-    this.actionCooldown = 0.32;
+    const isSword = this.hands.getEquippedTool() === 'sword';
+    this.actionCooldown = isSword ? 0.25 : 0.34;
     this.hands.triggerSwing();
     this.sceneManager.camera.getWorldDirection(_lookDir);
 
-    // 1. Combat hit check against creatures
-    const hit = this.creatures.tryHitCreature(this.player.position, _lookDir, 24, 4.4);
+    // 1. Combat hit check against creatures (Steel Longsword hits harder & slightly farther!)
+    const hit = this.creatures.tryHitCreature(
+      this.player.position,
+      _lookDir,
+      isSword ? 38 : 24,
+      isSword ? 4.8 : 4.3
+    );
     if (hit) {
       this.audioManager.playCreatureHit();
       if (hit.killed) {
@@ -365,20 +386,22 @@ export class Game {
       return;
     }
 
-    // 2. Chop nearby tree trunk with the starter axe for Wood (+ occasional Fiber)
-    const tree = this.world.findNearestTree(this.player.position, _lookDir, 4.6);
-    if (tree) {
-      this.audioManager.playAxeChop();
-      this.inventory.add('wood', 2);
-      if (Math.random() < 0.35) {
-        this.inventory.add('fiber', 1);
+    // 2. Chop nearby tree trunk with the Forged Axe (or lighter strike with sword)
+    if (!isSword) {
+      const tree = this.world.findNearestTree(this.player.position, _lookDir, 4.6);
+      if (tree) {
+        this.audioManager.playAxeChop();
+        this.inventory.add('wood', 2);
+        if (Math.random() < 0.35) {
+          this.inventory.add('fiber', 1);
+        }
+        this.pushLootToast('wood', 2);
+        this.pushHudSnapshot();
+        return;
       }
-      this.pushLootToast('wood', 2);
-      this.pushHudSnapshot();
-      return;
     }
 
-    // 3. Fallback: chop/collect harvest node directly in crosshair
+    // 3. Fallback: collect harvest node directly in crosshair
     const node = this.harvestNodes.getNearestPrompt(this.player.position, _lookDir);
     if (node) {
       const collected = this.harvestNodes.collect(node);
@@ -389,8 +412,9 @@ export class Game {
       return;
     }
 
-    // Play subtle axe swing sound feedback
-    this.audioManager.playAxeChop();
+    // Play distinct weapon audio feedback
+    if (isSword) this.audioManager.playSwordSlash();
+    else this.audioManager.playAxeChop();
   }
 
   public performInteract(): void {
@@ -420,6 +444,19 @@ export class Game {
     }
   }
 
+  public equipTool(tool: EquippedTool): void {
+    if (this.mode !== 'playing') return;
+    if (tool === 'axe' || tool === 'sword') {
+      this.lastWeapon = tool;
+      this.building.setActive(false);
+      this.hands.setEquippedTool(tool);
+    } else {
+      this.building.setActive(true);
+      this.hands.setEquippedTool('build');
+    }
+    this.pushHudSnapshot();
+  }
+
   public toggleBuildMode(): void {
     if (this.mode !== 'playing') return;
     this.setBuildMode(!this.building.active);
@@ -427,7 +464,7 @@ export class Game {
 
   public setBuildMode(active: boolean): void {
     this.building.setActive(active);
-    this.hands.setBuildMode(active);
+    this.hands.setEquippedTool(active ? 'build' : this.lastWeapon);
     this.pushHudSnapshot();
   }
 
@@ -438,6 +475,20 @@ export class Game {
     } else {
       this.pushHudSnapshot();
     }
+  }
+
+  public toggleBuildMaterial(): BuildMaterial {
+    const next = this.building.toggleMaterial();
+    this.pushHudSnapshot();
+    return next;
+  }
+
+  public toggleDemolishMode(): void {
+    if (!this.building.active) {
+      this.setBuildMode(true);
+    }
+    this.building.setDemolishMode(!this.building.demolishMode);
+    this.pushHudSnapshot();
   }
 
   public cycleBuildPiece(): void {
@@ -453,6 +504,7 @@ export class Game {
   public rotateBuildPiece(): void {
     if (!this.building.active) return;
     this.building.rotate();
+    this.pushHudSnapshot();
   }
 
   public consumeFoodItem(itemId: ItemId): void {
@@ -711,8 +763,12 @@ export class Game {
       timeOfDay: this.sceneManager.timeOfDay,
       timeLabel: this.sceneManager.timeLabel,
       inventory: this.inventory.snapshot(),
+      equippedTool: this.hands.getEquippedTool(),
       buildMode: this.building.active,
       activeBuildPiece: this.building.activePiece,
+      buildMaterial: this.building.activeMaterial,
+      buildRotationDeg: this.building.rotationDeg,
+      demolishMode: this.building.demolishMode,
       buildCount: this.building.builtCount,
       creatureCount: this.creatures.getAliveCount(),
       graphicsStatus: this.graphicsManager.getStatus(),

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CircleCollider, WalkablePlatform } from '../types/game';
+import type { BoxCollider, CircleCollider, WalkablePlatform } from '../types/game';
 import type { TerrainManager } from './TerrainManager';
 import type { ProceduralTextureSet } from '../utils/textures';
 import { SeededRandom } from '../utils/noise';
@@ -7,6 +7,7 @@ import { SeededRandom } from '../utils/noise';
 export class LandmarksManager {
   public readonly group = new THREE.Group();
   public readonly colliders: CircleCollider[] = [];
+  public readonly boxColliders: BoxCollider[] = [];
   public readonly platforms: WalkablePlatform[] = [];
   public readonly interactiveProps: Array<{ name: string; position: THREE.Vector3; radius: number }> = [];
 
@@ -331,7 +332,7 @@ export class LandmarksManager {
     relicGroup.position.set(0, 3.45, 0);
     ruins.add(relicGroup);
     this.floatingRelics.push({ mesh: relicGroup, baseY: 3.45, phase: 0 });
-    this.colliders.push({ x: rx, z: rz, radius: 1.55, tag: 'altar' });
+    this.boxColliders.push({ cx: rx, cz: rz, halfW: 1.35, halfD: 1.35, rotY: 0, tag: 'altar_box' });
     this.interactiveProps.push({
       name: 'Sanctum Altar — Eclipse Relic',
       position: new THREE.Vector3(rx, ry + 2.8, rz),
@@ -632,8 +633,10 @@ export class LandmarksManager {
     g.add(light);
     this.glowLights.push({ light, baseIntensity: 11.5, phase: 2.1 });
 
-    this.colliders.push({ x: lx - 2.3, z: lz, radius: 0.72, tag: 'lookout_pillar' });
-    this.colliders.push({ x: lx + 2.3, z: lz, radius: 0.72, tag: 'lookout_pillar' });
+    this.boxColliders.push(
+      { cx: lx - 2.3, cz: lz, halfW: 0.68, halfD: 0.68, rotY: 0, tag: 'lookout_pillar' },
+      { cx: lx + 2.3, cz: lz, halfW: 0.68, halfD: 0.68, rotY: 0, tag: 'lookout_pillar' }
+    );
     this.interactiveProps.push({
       name: 'High Mist Overlook Beacon',
       position: new THREE.Vector3(lx, ly + 2.2, lz),
@@ -837,14 +840,14 @@ export class LandmarksManager {
       g.add(mS);
     }
 
-    // Colliders along curtain walls
-    for (let s = -9; s <= 9; s += 4.5) {
-      this.colliders.push({ x: cx + s, z: cz - 13, radius: 1.8, tag: 'castle_wall' });
-      this.colliders.push({ x: cx - 13, z: cz + s, radius: 1.8, tag: 'castle_wall' });
-      this.colliders.push({ x: cx + 13, z: cz + s, radius: 1.8, tag: 'castle_wall' });
-    }
-    this.colliders.push({ x: cx - 7.4, z: cz + 13, radius: 3.1, tag: 'castle_wall' });
-    this.colliders.push({ x: cx + 7.4, z: cz + 13, radius: 3.1, tag: 'castle_wall' });
+    // Solid box colliders along curtain walls & gatehouse flanks (central archway remains completely walkable)
+    this.boxColliders.push(
+      { cx: cx, cz: cz - 13, halfW: 11.2, halfD: 1.25, rotY: 0, tag: 'castle_wall_n' },
+      { cx: cx - 13, cz: cz, halfW: 1.25, halfD: 11.2, rotY: 0, tag: 'castle_wall_w' },
+      { cx: cx + 13, cz: cz, halfW: 1.25, halfD: 11.2, rotY: 0, tag: 'castle_wall_e' },
+      { cx: cx - 7.4, cz: cz + 13, halfW: 3.65, halfD: 1.5, rotY: 0, tag: 'castle_gate_l' },
+      { cx: cx + 7.4, cz: cz + 13, halfW: 3.65, halfD: 1.5, rotY: 0, tag: 'castle_gate_r' }
+    );
 
     // Central Royal Keep with buttresses, slate shingle roof, spire, framed oak door & windows
     const keepBase = new THREE.Mesh(new THREE.BoxGeometry(12.6, 1.8, 11.6), graniteMat);
@@ -913,7 +916,7 @@ export class LandmarksManager {
       this.glowLights.push({ light, baseIntensity: 9.0, phase: bx });
     }
 
-    this.colliders.push({ x: cx, z: cz - 3.5, radius: 5.5, tag: 'castle_keep' });
+    this.boxColliders.push({ cx: cx, cz: cz - 3.5, halfW: 6.3, halfD: 5.8, rotY: 0, tag: 'castle_keep' });
     this.interactiveProps.push({
       name: 'Ashen Citadel Courtyard',
       position: new THREE.Vector3(cx, cy + 2.5, cz + 4),
@@ -1210,8 +1213,27 @@ export class LandmarksManager {
     this.platforms.push(
       { minX: tx - 11.2, maxX: tx + 11.2, minZ: tz - 11.2, maxZ: tz + 11.2, height: ty + 1.3, surface: 'stone' },
       { minX: tx - 7.7, maxX: tx + 7.7, minZ: tz - 7.7, maxZ: tz + 7.7, height: ty + 2.7, surface: 'stone' },
-      { minX: tx - 4.4, maxX: tx + 4.4, minZ: tz - 4.4, maxZ: tz + 4.4, height: ty + 4.15, surface: 'stone' }
+      { minX: tx - 4.4, maxX: tx + 4.4, minZ: tz - 4.4, maxZ: tz + 4.4, height: ty + 4.15, surface: 'stone' },
+      // Walkable sloped front staircase leading straight up the Sun Temple tiers
+      {
+        minX: tx - 2.6,
+        maxX: tx + 2.6,
+        minZ: tz + 4.8,
+        maxZ: tz + 12.8,
+        height: ty + 4.15,
+        cx: tx,
+        cz: tz + 8.8,
+        halfW: 2.6,
+        halfD: 4.0,
+        rotY: 0,
+        slopeAxis: 'z',
+        heightStart: ty + 4.15,
+        heightEnd: ty + 0.15,
+        surface: 'stone',
+      }
     );
+    // Solid pedestal block on top tier
+    this.boxColliders.push({ cx: tx, cz: tz, halfW: 1.3, halfD: 1.3, rotY: 0, minY: ty + 3.0, tag: 'sun_pedestal' });
 
     // Golden Solar Disc rotating above carved pedestal
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 1.1, 8), sandMat);
@@ -1378,10 +1400,14 @@ export class LandmarksManager {
       g.add(rb);
     }
 
-    this.colliders.push(
-      { x: sx - 5.2, z: sz, radius: 2.0, tag: 'crypt_wall' },
-      { x: sx + 5.2, z: sz, radius: 2.0, tag: 'crypt_wall' },
-      { x: sx, z: sz - 5.6, radius: 2.6, tag: 'crypt_wall' }
+    // Solid box colliders sealing crypt sides, back, pilasters (front entry stays open!) & sarcophagus
+    this.boxColliders.push(
+      { cx: sx - 5.2, cz: sz, halfW: 1.15, halfD: 6.1, rotY: 0, tag: 'crypt_wall_l' },
+      { cx: sx + 5.2, cz: sz, halfW: 1.15, halfD: 6.1, rotY: 0, tag: 'crypt_wall_r' },
+      { cx: sx, cz: sz - 5.6, halfW: 6.1, halfD: 1.15, rotY: 0, tag: 'crypt_wall_b' },
+      { cx: sx - 4.1, cz: sz + 5.9, halfW: 0.9, halfD: 0.95, rotY: 0, tag: 'crypt_pilaster_l' },
+      { cx: sx + 4.1, cz: sz + 5.9, halfW: 0.9, halfD: 0.95, rotY: 0, tag: 'crypt_pilaster_r' },
+      { cx: sx, cz: sz - 1.8, halfW: 1.35, halfD: 2.05, rotY: 0, tag: 'crypt_sarcophagus' }
     );
 
     // Stepped ancient stone sarcophagus with iron corner clasps & glowing violet seal

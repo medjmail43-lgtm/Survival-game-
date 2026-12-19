@@ -108,6 +108,16 @@ export class CreatureManager {
 
     // Rare Ancient Elder Dragon circling high above Elder Wyrm Roost (-148, -136)
     this.spawnCreature('elder_dragon', -148, -136);
+
+    // Guardians inside & outside the 3 Giant Hollow Ancient Trees and remote village outskirts
+    this.spawnCreature('night_stalker', -55, 19); // Elder Hollow Oak guardian
+    this.spawnCreature('bat', -53, 17);
+    this.spawnCreature('skeleton', 87, 49); // Heartwood Cavern guardian
+    this.spawnCreature('bat', 85, 47);
+    this.spawnCreature('skeleton', -19, -81); // Crownroot Hollow guardian
+    this.spawnCreature('wolf', 48, 74); // Oakhaven Hamlet outskirts
+    this.spawnCreature('viper', -138, 34); // Duneward Outpost outskirts
+    this.spawnCreature('wolf', 32, -176); // Frostwatch outskirts
   }
 
   private spawnCreature(kind: CreatureKind, x: number, z: number): void {

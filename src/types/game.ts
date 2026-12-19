@@ -34,7 +34,13 @@ export type LocationId =
   | 'volcanic_caldera'
   | 'frozen_lake'
   | 'ice_cavern'
-  | 'shadow_crypt';
+  | 'shadow_crypt'
+  | 'oakhaven_village'
+  | 'duneward_outpost'
+  | 'frostwatch_camp'
+  | 'elder_hollow_west'
+  | 'elder_hollow_east'
+  | 'elder_hollow_north';
 
 export interface LocationInfo {
   id: LocationId;
@@ -56,7 +62,9 @@ export interface LocationInfo {
     | 'temple'
     | 'volcano'
     | 'frozen'
-    | 'dungeon';
+    | 'dungeon'
+    | 'village'
+    | 'hollow_tree';
 }
 
 export type ItemId =
@@ -71,6 +79,7 @@ export type ItemId =
   | 'hide'
   | 'bone'
   | 'crystal'
+  | 'diamond'
   | 'dragon_ember'
   | 'obsidian'
   | 'frost_shard';
@@ -95,23 +104,45 @@ export const ITEM_DEFS: Record<ItemId, ItemDef> = {
   hide: { id: 'hide', name: 'Beast Hide', category: 'material' },
   bone: { id: 'bone', name: 'Ancient Bone', category: 'material' },
   crystal: { id: 'crystal', name: 'Arcane Crystal', category: 'rare' },
+  diamond: { id: 'diamond', name: 'Radiant Diamond', category: 'rare' },
   dragon_ember: { id: 'dragon_ember', name: 'Dragon Ember', category: 'rare' },
   obsidian: { id: 'obsidian', name: 'Volcanic Obsidian', category: 'rare' },
   frost_shard: { id: 'frost_shard', name: 'Frost Shard', category: 'rare' },
 };
 
-export type BuildPieceType = 'wall' | 'floor' | 'ramp' | 'campfire' | 'torch';
+export type EquippedTool = 'axe' | 'sword' | 'build';
+
+export type BuildMaterial = 'wood' | 'stone';
+
+export type BuildPieceType =
+  | 'wall'
+  | 'half_wall'
+  | 'door_wall'
+  | 'window_wall'
+  | 'floor'
+  | 'half_floor'
+  | 'ramp'
+  | 'roof'
+  | 'campfire'
+  | 'torch';
 
 export interface BuildPieceDef {
   id: BuildPieceType;
   name: string;
   cost: Partial<Record<ItemId, number>>;
+  stoneCost?: Partial<Record<ItemId, number>>;
+  supportsMaterial?: boolean;
 }
 
 export const BUILD_PIECES: BuildPieceDef[] = [
-  { id: 'wall', name: 'Wall', cost: { wood: 4 } },
-  { id: 'floor', name: 'Floor', cost: { wood: 3 } },
-  { id: 'ramp', name: 'Ramp', cost: { wood: 4 } },
+  { id: 'wall', name: 'Wall', cost: { wood: 4 }, stoneCost: { stone: 4 }, supportsMaterial: true },
+  { id: 'half_wall', name: 'Half Wall', cost: { wood: 2 }, stoneCost: { stone: 2 }, supportsMaterial: true },
+  { id: 'door_wall', name: 'Doorway', cost: { wood: 4 }, stoneCost: { stone: 4 }, supportsMaterial: true },
+  { id: 'window_wall', name: 'Window', cost: { wood: 4 }, stoneCost: { stone: 4 }, supportsMaterial: true },
+  { id: 'floor', name: 'Floor', cost: { wood: 3 }, stoneCost: { stone: 3 }, supportsMaterial: true },
+  { id: 'half_floor', name: 'Half Floor', cost: { wood: 2 }, stoneCost: { stone: 2 }, supportsMaterial: true },
+  { id: 'ramp', name: 'Ramp', cost: { wood: 4 }, stoneCost: { stone: 4 }, supportsMaterial: true },
+  { id: 'roof', name: 'Roof', cost: { wood: 4 }, stoneCost: { stone: 4 }, supportsMaterial: true },
   { id: 'campfire', name: 'Fire', cost: { wood: 3, stone: 2 } },
   { id: 'torch', name: 'Torch', cost: { wood: 2, fiber: 1 } },
 ];
@@ -125,6 +156,17 @@ export interface CircleCollider {
   tag?: string;
 }
 
+export interface BoxCollider {
+  cx: number;
+  cz: number;
+  halfW: number;
+  halfD: number;
+  rotY: number;
+  minY?: number;
+  maxY?: number;
+  tag?: string;
+}
+
 export interface WalkablePlatform {
   minX: number;
   maxX: number;
@@ -132,6 +174,16 @@ export interface WalkablePlatform {
   maxZ: number;
   height: number;
   surface: SurfaceType;
+  /** Optional oriented box bounds (used by rotated floors, ramps, stairs). */
+  cx?: number;
+  cz?: number;
+  halfW?: number;
+  halfD?: number;
+  rotY?: number;
+  /** Optional linear slope height from local min (-half) to max (+half). */
+  slopeAxis?: 'x' | 'z';
+  heightStart?: number;
+  heightEnd?: number;
 }
 
 export interface GameSettings {
@@ -186,8 +238,12 @@ export interface HudSnapshot {
   timeOfDay: number;
   timeLabel: string;
   inventory: Partial<Record<ItemId, number>>;
+  equippedTool: EquippedTool;
   buildMode: boolean;
   activeBuildPiece: BuildPieceType;
+  buildMaterial: BuildMaterial;
+  buildRotationDeg: number;
+  demolishMode: boolean;
   buildCount: number;
   creatureCount: number;
   graphicsStatus: GraphicsStatus;
@@ -344,6 +400,66 @@ export const WORLD_LOCATIONS: LocationInfo[] = [
     radius: 38,
     biome: 'frozen',
     kind: 'cave',
+  },
+  {
+    id: 'oakhaven_village',
+    name: 'Oakhaven Hamlet',
+    subtitle: 'Timber Settlement by the River',
+    x: 38,
+    z: 62,
+    radius: 34,
+    biome: 'forest',
+    kind: 'village',
+  },
+  {
+    id: 'duneward_outpost',
+    name: 'Duneward Outpost',
+    subtitle: 'Desert Trading Camp',
+    x: -148,
+    z: 22,
+    radius: 32,
+    biome: 'desert',
+    kind: 'village',
+  },
+  {
+    id: 'frostwatch_camp',
+    name: 'Frostwatch',
+    subtitle: 'Northern Border Village',
+    x: 18,
+    z: -168,
+    radius: 34,
+    biome: 'frozen',
+    kind: 'village',
+  },
+  {
+    id: 'elder_hollow_west',
+    name: 'Elder Hollow Oak',
+    subtitle: 'Root Cavern of Glowing Diamonds',
+    x: -54,
+    z: 18,
+    radius: 22,
+    biome: 'forest',
+    kind: 'hollow_tree',
+  },
+  {
+    id: 'elder_hollow_east',
+    name: 'Heartwood Cavern',
+    subtitle: 'Ancient Tree of Shimmering Gems',
+    x: 86,
+    z: 48,
+    radius: 22,
+    biome: 'forest',
+    kind: 'hollow_tree',
+  },
+  {
+    id: 'elder_hollow_north',
+    name: 'Crownroot Hollow',
+    subtitle: 'Highland Tree Vault',
+    x: -18,
+    z: -82,
+    radius: 22,
+    biome: 'mountain',
+    kind: 'hollow_tree',
   },
 ];
 

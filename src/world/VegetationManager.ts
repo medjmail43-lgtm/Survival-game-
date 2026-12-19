@@ -292,6 +292,17 @@ export class VegetationManager {
       // Dragon Nests (Elder Wyrm Roost & Emberwing Nest)
       if (Math.hypot(x + 148, z + 136) < 22 + margin) return true;
       if (Math.hypot(x - 168, z - 48) < 20 + margin) return true;
+      // Remote villages (Oakhaven Hamlet, Duneward Outpost, Frostwatch)
+      if (Math.hypot(x - 38, z - 62) < 22 + margin) return true;
+      if (Math.hypot(x + 148, z - 22) < 21 + margin) return true;
+      if (Math.hypot(x - 18, z + 168) < 21 + margin) return true;
+      // Giant Hollow Ancient Trees (root cave entrances stay clear!)
+      if (Math.hypot(x + 54, z - 18) < 15.5 + margin) return true;
+      if (Math.hypot(x - 86, z - 48) < 15.5 + margin) return true;
+      if (Math.hypot(x + 18, z + 82) < 15.5 + margin) return true;
+      // Ruined watchtowers & road shrines
+      if (Math.hypot(x + 16, z - 48) < 7.5 + margin) return true;
+      if (Math.hypot(x - 68, z + 46) < 7.5 + margin) return true;
       // Whispering Swamp deep marsh center (uses custom deadwood snags)
       if (Math.hypot(x + 102, z - 88) < 34) return true;
       // Keep Desert, Volcanic, and Frozen regions distinct from lush forest trees
@@ -448,6 +459,12 @@ export class VegetationManager {
       if (Math.hypot(x - 108, z + 88) < 22) continue;
       if (Math.hypot(x + 148, z + 136) < 18) continue;
       if (Math.hypot(x - 168, z - 48) < 17) continue;
+      if (Math.hypot(x - 38, z - 62) < 22) continue;
+      if (Math.hypot(x + 148, z - 22) < 21) continue;
+      if (Math.hypot(x - 18, z + 168) < 21) continue;
+      if (Math.hypot(x + 54, z - 18) < 15.5) continue;
+      if (Math.hypot(x - 86, z - 48) < 15.5) continue;
+      if (Math.hypot(x + 18, z + 82) < 15.5) continue;
       if (terrain.getPathWeight(x, z) > 0.3) continue;
       const y = terrain.getHeightAt(x, z);
       const sx = rng.range(0.65, 2.55);

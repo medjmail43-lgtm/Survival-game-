@@ -50,6 +50,8 @@ export function ItemIcon({ itemId, className = 'h-5 w-5' }: { itemId: ItemId; cl
       return <Bone className={`${className} text-[#ded7c4]`} />;
     case 'crystal':
       return <Gem className={`${className} text-[#76efff]`} />;
+    case 'diamond':
+      return <Gem className={`${className} text-[#d6f8ff] drop-shadow-[0_0_6px_rgba(124,244,255,0.85)]`} />;
     case 'dragon_ember':
       return <Flame className={`${className} text-[#ff7336]`} />;
     case 'obsidian':

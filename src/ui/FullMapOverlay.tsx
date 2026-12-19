@@ -6,6 +6,7 @@ import {
   Droplets,
   Flame,
   Gem,
+  Home,
   Landmark,
   Mountain,
   Skull,
@@ -44,6 +45,8 @@ const KIND_STYLE: Record<LocationInfo['kind'], { color: string; bg: string }> = 
   volcano: { color: '#ff5226', bg: 'rgba(58, 18, 12, 0.94)' },
   frozen: { color: '#9ee6ff', bg: 'rgba(16, 44, 62, 0.94)' },
   dungeon: { color: '#c4b8e8', bg: 'rgba(34, 26, 46, 0.94)' },
+  village: { color: '#f7d288', bg: 'rgba(54, 40, 20, 0.94)' },
+  hollow_tree: { color: '#7ef5ff', bg: 'rgba(16, 50, 56, 0.94)' },
 };
 
 function LandmarkIcon({ kind }: { kind: LocationInfo['kind'] }) {
@@ -61,6 +64,8 @@ function LandmarkIcon({ kind }: { kind: LocationInfo['kind'] }) {
     case 'volcano': return <Flame className={cls} />;
     case 'frozen': return <Snowflake className={cls} />;
     case 'dungeon': return <Skull className={cls} />;
+    case 'village': return <Home className={cls} />;
+    case 'hollow_tree': return <Gem className={cls} />;
   }
 }
 

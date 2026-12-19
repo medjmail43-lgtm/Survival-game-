@@ -68,31 +68,32 @@ export function createPresetConfig(preset: ConcretePresetId, adaptiveEnabled = f
 }
 
 export function createDefaultAutoConfig(isMobile: boolean): GraphicsConfig {
-  const base: ConcretePresetId = isMobile ? 'low' : 'high';
+  const base: ConcretePresetId = isMobile ? 'medium' : 'high';
   return {
     preset: 'auto',
     adaptiveEnabled: true,
     ...PRESET_CONFIGS[base],
-    resolutionScale: isMobile ? 0.78 : 1.0,
+    resolutionScale: isMobile ? 0.88 : 1.0,
+    shadows: isMobile ? 'low' : 'medium',
   };
 }
 
 export function viewDistanceToMeters(tier: GraphicsConfig['viewDistance'], isMobile: boolean): number {
-  if (tier === 'near') return isMobile ? 205 : 260;
-  if (tier === 'medium') return isMobile ? 290 : 380;
-  return isMobile ? 390 : 540;
+  if (tier === 'near') return isMobile ? 215 : 270;
+  if (tier === 'medium') return isMobile ? 310 : 395;
+  return isMobile ? 410 : 560;
 }
 
 export function vegetationDensityFactor(tier: GraphicsConfig['vegetationDensity']): number {
-  if (tier === 'low') return 0.52;
-  if (tier === 'medium') return 0.78;
+  if (tier === 'low') return 0.58;
+  if (tier === 'medium') return 0.84;
   return 1.0;
 }
 
 export function grassDistanceMeters(tier: GraphicsConfig['grassQuality']): number {
-  if (tier === 'low') return 58;
-  if (tier === 'medium') return 92;
-  return 135;
+  if (tier === 'low') return 42;
+  if (tier === 'medium') return 66;
+  return 96;
 }
 
 export function particleDistanceMeters(tier: GraphicsConfig['particles']): number {

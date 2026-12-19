@@ -342,42 +342,42 @@ export class SceneManager {
 
     // Rich, realistic color-temperature grading for sky, horizon, sun/moon, and ground bounce
     _colA.set('#050a14'); // Night zenith
-    _colB.set('#1f436e'); // Day zenith
-    _colC.set('#2c2445'); // Dusk zenith
-    const zenith = _colA.clone().lerp(_colB, dayFactor).lerp(_colC, duskFactor * 0.48);
+    _colB.set('#183b68'); // Deeper crisp Skyrim-inspired day zenith
+    _colC.set('#2c2246'); // Dusk zenith
+    const zenith = _colA.clone().lerp(_colB, dayFactor).lerp(_colC, duskFactor * 0.52);
 
-    _colA.set('#0f1c30'); // Night misty horizon
-    _colB.set('#8ca2b5'); // Realistic crisp day haze
-    _colC.set('#bf7956'); // Warm golden sunrise / sunset haze
-    const horizon = _colA.clone().lerp(_colB, dayFactor).lerp(_colC, duskFactor * 0.62);
+    _colA.set('#0d1a2e'); // Night misty horizon
+    _colB.set('#93abc0'); // Crisp atmospheric horizon haze
+    _colC.set('#cc7d52'); // Warm golden sunrise / sunset haze
+    const horizon = _colA.clone().lerp(_colB, dayFactor).lerp(_colC, duskFactor * 0.68);
 
     _colA.set('#6e9be6'); // Silvery-blue moonlight
-    _colB.set('#fff1d4'); // Crisp natural daylight sun
-    _colC.set('#ff9954'); // Warm sunrise / sunset amber sun
-    const lightCol = _colA.clone().lerp(_colB, dayFactor).lerp(_colC, duskFactor * 0.72);
+    _colB.set('#fff0cd'); // Warm natural golden daylight sun
+    _colC.set('#ff9248'); // Dramatic amber sunset / dawn
+    const lightCol = _colA.clone().lerp(_colB, dayFactor).lerp(_colC, duskFactor * 0.78);
 
     // CRITICAL FIX: Scale studio PMREM RoomEnvironment down dramatically at night
     // so trees, foliage, stones, and terrain are genuinely dark & moonlit instead of glowing studio green!
-    this.scene.environmentIntensity = lerp(0.06, 0.82, dayFactor);
+    this.scene.environmentIntensity = lerp(0.06, 0.88, dayFactor);
 
     // Primary directional light intensity (dim cool moon at night, vivid golden morning, bright noon)
     this.sunLight.color.copy(lightCol);
-    this.sunLight.intensity = lerp(0.58, 2.65, dayFactor) + duskFactor * 0.35;
+    this.sunLight.intensity = lerp(0.6, 2.85, dayFactor) + duskFactor * 0.42;
 
     // Sky/Ground Hemisphere light tinted to match real atmospheric bounce on trees & terrain
     const hemiSky = new THREE.Color('#132544')
-      .lerp(new THREE.Color('#9ac0e3'), dayFactor)
-      .lerp(new THREE.Color('#d18b6a'), duskFactor * 0.42);
+      .lerp(new THREE.Color('#9bc5eb'), dayFactor)
+      .lerp(new THREE.Color('#d68b66'), duskFactor * 0.46);
     const hemiGround = new THREE.Color('#050a11')
-      .lerp(new THREE.Color('#3b4628'), dayFactor)
+      .lerp(new THREE.Color('#3b4827'), dayFactor)
       .lerp(new THREE.Color('#2c2419'), duskFactor * 0.35);
     this.hemiLight.color.copy(hemiSky);
     this.hemiLight.groundColor.copy(hemiGround);
-    this.hemiLight.intensity = lerp(0.28, 0.92, dayFactor);
+    this.hemiLight.intensity = lerp(0.28, 0.96, dayFactor);
 
     // Rim fill light shifts from dim cool moon-rim to soft daylight sky bounce
-    this.rimLight.color.copy(new THREE.Color('#3b64a8').lerp(new THREE.Color('#8cb0d4'), dayFactor));
-    this.rimLight.intensity = lerp(0.22, 0.46, dayFactor);
+    this.rimLight.color.copy(new THREE.Color('#3b64a8').lerp(new THREE.Color('#94b8db'), dayFactor));
+    this.rimLight.intensity = lerp(0.22, 0.5, dayFactor);
 
     // Sky dome shader uniforms
     this.skyMaterial.uniforms.uZenithColor.value.copy(zenith);
@@ -391,12 +391,12 @@ export class SceneManager {
     this.sunColor.copy(lightCol);
     this.scene.background = this.skyHorizonColor;
 
-    this.baseFogDensity = lerp(0.0072, 0.0038, dayFactor) + duskFactor * 0.0008;
+    this.baseFogDensity = lerp(0.0072, 0.0035, dayFactor) + duskFactor * 0.0009;
     this.fog.color.copy(horizon);
     this.fog.density = this.baseFogDensity;
 
     // Cinematic exposure adjustment (rich dark shadows at night, balanced sunlit day)
-    this.baseExposure = lerp(0.76, 1.1, dayFactor) + duskFactor * 0.06;
+    this.baseExposure = lerp(0.76, 1.12, dayFactor) + duskFactor * 0.08;
     this.renderer.toneMappingExposure = this.baseExposure;
   }
 

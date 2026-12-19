@@ -46,6 +46,15 @@ const PATH_SEGMENTS: Array<[number, number, number, number]> = [
   [128, 34, 168, 48],
   [168, 48, 212, 82],
   [212, 82, 248, 108],
+  // Clearing -> Oakhaven Hamlet (forest riverside village)
+  [0, 18, 18, 40],
+  [18, 40, 38, 62],
+  // Forest -> Elder Hollow Oak (west giant diamond tree)
+  [-30, 16, -54, 18],
+  // Lake shore -> Heartwood Cavern (east giant diamond tree)
+  [66, 28, 86, 48],
+  // Ruins -> Crownroot Hollow (north giant diamond tree)
+  [-38, -36, -18, -82],
 ];
 
 // Winding natural rivers feeding Crystal Lake & connecting south valley
@@ -241,6 +250,32 @@ export class TerrainManager {
     if (nestEDist < 36) {
       const et = 1 - smoothstep(11, 34, nestEDist);
       h = Math.max(h, lerp(h, 14.5 + fine, et));
+    }
+
+    // Remote Villages (flat comfortable building terraces)
+    const villageSpots: Array<[number, number, number, number]> = [
+      [38, 62, 26, 2.4],     // Oakhaven Hamlet
+      [-148, 22, 24, 2.8],   // Duneward Outpost
+      [18, -168, 24, 6.2],   // Frostwatch
+    ];
+    for (const [vx, vz, vr, vh] of villageSpots) {
+      const vd = Math.hypot(x - vx, z - vz);
+      if (vd < vr) {
+        h = lerp(h, vh, (1 - smoothstep(vr * 0.55, vr, vd)) * 0.92);
+      }
+    }
+
+    // Giant Hollow Ancient Trees (flat circular root-cave floor clearings)
+    const hollowSpots: Array<[number, number, number, number]> = [
+      [-54, 18, 17, 2.2],    // Elder Hollow Oak
+      [86, 48, 17, 2.6],     // Heartwood Cavern
+      [-18, -82, 17, 8.8],   // Crownroot Hollow
+    ];
+    for (const [hx, hz, hr, hh] of hollowSpots) {
+      const hd = Math.hypot(x - hx, z - hz);
+      if (hd < hr) {
+        h = lerp(h, hh, (1 - smoothstep(hr * 0.48, hr, hd)) * 0.94);
+      }
     }
 
     // Natural Outer Mountain Rim enclosing the 960m world cleanly

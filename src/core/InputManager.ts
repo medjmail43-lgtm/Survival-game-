@@ -2,6 +2,7 @@ export interface TouchInputState {
   moveX: number; // -1..1
   moveY: number; // -1 (back) .. 1 (forward)
   sprint: boolean;
+  autoRun: boolean;
   crouch: boolean;
   jump: boolean;
 }
@@ -16,6 +17,7 @@ export class InputManager {
     moveX: 0,
     moveY: 0,
     sprint: false,
+    autoRun: false,
     crouch: false,
     jump: false,
   };
@@ -87,6 +89,7 @@ export class InputManager {
       this.touch.moveX = 0;
       this.touch.moveY = 0;
       this.touch.jump = false;
+      this.touch.autoRun = false;
       this.exitPointerLock();
     }
   }
@@ -134,6 +137,9 @@ export class InputManager {
   public getMoveAxes(): { x: number; z: number } {
     let x = this.touch.moveX;
     let z = this.touch.moveY;
+    if (this.touch.autoRun && z < 1) {
+      z = 1;
+    }
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) x += 1;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) x -= 1;
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) z += 1;
@@ -148,7 +154,12 @@ export class InputManager {
   }
 
   public isSprinting(): boolean {
-    return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || this.touch.sprint;
+    return (
+      this.keys.has('ShiftLeft') ||
+      this.keys.has('ShiftRight') ||
+      this.touch.sprint ||
+      this.touch.autoRun
+    );
   }
 
   public isCrouching(): boolean {

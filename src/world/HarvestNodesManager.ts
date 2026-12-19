@@ -141,6 +141,37 @@ export class HarvestNodesManager {
         return g;
       });
     }
+
+    // Glowing Radiant Diamonds nestled inside all 3 Giant Hollow Ancient Tree root caves!
+    const diamondMat = new THREE.MeshPhysicalMaterial({
+      color: '#e0fcff',
+      emissive: '#38e8ff',
+      emissiveIntensity: 1.55,
+      roughness: 0.08,
+      metalness: 0.28,
+      clearcoat: 1.0,
+    });
+    const diamondCoords: Array<[number, number]> = [
+      // Elder Hollow Oak (-54, 18)
+      [-54, 18], [-55.8, 17.2], [-52.6, 19.2],
+      // Heartwood Cavern (86, 48)
+      [86, 48], [87.4, 49.3], [84.7, 46.8],
+      // Crownroot Hollow (-18, -82)
+      [-18, -82], [-19.4, -81.1], [-16.6, -83.1],
+    ];
+    for (const [dx, dz] of diamondCoords) {
+      spawn('Radiant Diamond', 'diamond', 1, dx, dz, () => {
+        const g = new THREE.Group();
+        const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), diamondMat);
+        gem.scale.set(0.82, 1.38, 0.82);
+        gem.position.y = 0.52;
+        const small = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), diamondMat);
+        small.position.set(0.28, 0.24, 0.14);
+        small.rotation.z = -0.35;
+        g.add(gem, small);
+        return g;
+      });
+    }
   }
 
   public getNearestPrompt(playerPos: THREE.Vector3, lookDir: THREE.Vector3): HarvestNode | null {

@@ -4,14 +4,23 @@ import {
   ArrowUp,
   Axe,
   Backpack,
+  Columns2,
   Compass,
+  DoorOpen,
   Flame,
   Hammer,
   Hand,
+  Home,
   Layers,
+  LayoutGrid,
+  Minus,
+  Mountain,
   Pause,
   RotateCw,
   Square,
+  Sword,
+  Trash2,
+  Trees,
   Triangle,
   Volume2,
   VolumeX,
@@ -20,6 +29,7 @@ import {
 import {
   BUILD_PIECES,
   BuildPieceType,
+  EquippedTool,
   HudSnapshot,
   ITEM_DEFS,
 } from '../types/game';
@@ -37,9 +47,11 @@ interface HUDProps {
   onToggleMute: () => void;
   onOpenMap: () => void;
   onOpenInventory: () => void;
-  onSelectAxe: () => void;
+  onEquipTool: (tool: EquippedTool) => void;
   onSelectBuildPiece: (piece: BuildPieceType) => void;
+  onToggleBuildMaterial: () => void;
   onRotateBuild: () => void;
+  onToggleDemolish: () => void;
   onPrimaryAction: () => void;
   onInteract: () => void;
 }
@@ -66,10 +78,20 @@ function BuildPieceIcon({ piece, className = 'h-4 w-4' }: { piece: BuildPieceTyp
   switch (piece) {
     case 'wall':
       return <Square className={className} />;
+    case 'half_wall':
+      return <Minus className={className} />;
+    case 'door_wall':
+      return <DoorOpen className={className} />;
+    case 'window_wall':
+      return <LayoutGrid className={className} />;
     case 'floor':
       return <Layers className={className} />;
+    case 'half_floor':
+      return <Columns2 className={className} />;
     case 'ramp':
       return <Triangle className={className} />;
+    case 'roof':
+      return <Home className={className} />;
     case 'campfire':
       return <Flame className={className} />;
     case 'torch':
@@ -87,17 +109,28 @@ export function HUD({
   onToggleMute,
   onOpenMap,
   onOpenInventory,
-  onSelectAxe,
+  onEquipTool,
   onSelectBuildPiece,
+  onToggleBuildMaterial,
   onRotateBuild,
+  onToggleDemolish,
   onPrimaryAction,
   onInteract,
 }: HUDProps) {
-  const [sprintActive, setSprintActive] = useState(false);
+  const [autoRunLocked, setAutoRunLocked] = useState(false);
+  const [dragIntoSprintLock, setDragIntoSprintLock] = useState(false);
   const [crouchActive, setCrouchActive] = useState(false);
   const joystickCenter = useRef<{ x: number; y: number } | null>(null);
   const lookTouch = useRef<{ x: number; y: number; id: number } | null>(null);
   const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
+  const dragLockArmed = useRef(false);
+
+  const setAutoRun = (next: boolean) => {
+    setAutoRunLocked(next);
+    if (inputRef.current) {
+      inputRef.current.touch.autoRun = next;
+    }
+  };
 
   const handleJoystickStart = (e: React.TouchEvent<HTMLDivElement>) => {
     const t = e.touches[0];
@@ -111,8 +144,21 @@ export function HUD({
     const c = joystickCenter.current;
     if (!c || !inputRef.current) return;
     const maxR = 38;
-    let dx = cx - c.x;
-    let dy = cy - c.y;
+    const rawDx = cx - c.x;
+    const rawDy = cy - c.y;
+
+    // PUBG-style: pulling upward beyond the top rim arms the Sprint-Lock zone
+    const overSprintZone = rawDy < -54 && Math.abs(rawDx) < 42;
+    dragLockArmed.current = overSprintZone;
+    setDragIntoSprintLock(overSprintZone);
+
+    // Pulling joystick down cancels active auto-run immediately
+    if (rawDy > 18 && autoRunLocked) {
+      setAutoRun(false);
+    }
+
+    let dx = rawDx;
+    let dy = rawDy;
     const dist = Math.hypot(dx, dy);
     if (dist > maxR) {
       dx = (dx / dist) * maxR;
@@ -125,6 +171,11 @@ export function HUD({
 
   const handleJoystickEnd = () => {
     joystickCenter.current = null;
+    if (dragLockArmed.current) {
+      setAutoRun(true);
+    }
+    dragLockArmed.current = false;
+    setDragIntoSprintLock(false);
     setKnobOffset({ x: 0, y: 0 });
     if (inputRef.current) {
       inputRef.current.touch.moveX = 0;
@@ -273,7 +324,7 @@ export function HUD({
         </div>
       </div>
 
-      {/* Top right clean utility cluster (Backpack, Mute, Pause — Axe/Build moved to bottom hotbar!) */}
+      {/* Top right utility cluster */}
       <div className="pointer-events-auto absolute right-3 top-2.5 flex items-center gap-2">
         <button
           type="button"
@@ -339,12 +390,18 @@ export function HUD({
       <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
         <div
           className={`h-1.5 w-1.5 rounded-full ring-1 ring-black/60 ${
-            hud.buildMode ? 'bg-[#4de38f]' : 'bg-[#ebe6dc]/80'
+            hud.demolishMode
+              ? 'bg-[#ff5252]'
+              : hud.buildMode
+                ? 'bg-[#4de38f]'
+                : hud.equippedTool === 'sword'
+                  ? 'bg-[#a6ecff]'
+                  : 'bg-[#ebe6dc]/80'
           }`}
         />
       </div>
 
-      {/* Contextual look prompt when targeting trees, herbs, water, creatures, or landmarks */}
+      {/* Contextual look prompt */}
       {hud.lookPrompt && (
         <div
           className="absolute left-1/2 top-[54%] -translate-x-1/2 whitespace-nowrap rounded border border-white/15 px-3 py-1 text-[10px] tracking-wide text-[#f0e6cf] sm:text-[11px]"
@@ -354,68 +411,142 @@ export function HUD({
         </div>
       )}
 
-      {/* FORTNITE / MINECRAFT-STYLE BOTTOM HORIZONTAL HOTBAR (Axe + Build Tools) */}
-      <div className="pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-[#c9a461]/35 p-1 shadow-2xl sm:bottom-4 sm:gap-1.5 sm:p-1.5"
-        style={{ backgroundColor: 'rgba(8, 12, 17, 0.78)' }}
-      >
-        {/* Slot 1: Starting Forged Axe */}
-        <button
-          type="button"
-          onClick={onSelectAxe}
-          aria-label="Equip Axe"
-          title="Forged Axe (1)"
-          className={`relative flex h-10 w-10 flex-col items-center justify-center rounded border transition-transform active:scale-95 sm:h-11 sm:w-11 ${
-            !hud.buildMode
-              ? 'border-[#f0cf82] bg-[#c9a461]/30 text-[#ffe08c] shadow-inner'
-              : 'border-white/12 bg-black/30 text-[#ebe6dc]/75 hover:bg-white/10'
-          }`}
-        >
-          <span className="absolute left-1 top-0.5 font-mono text-[8px] opacity-60">1</span>
-          <Axe className="h-4 w-4 sm:h-5 sm:w-5" />
-        </button>
-
-        {/* Slots 2-6: Build Pieces (Wall, Floor, Ramp, Campfire, Torch) */}
-        {BUILD_PIECES.map((bp, idx) => {
-          const isSelected = hud.buildMode && hud.activeBuildPiece === bp.id;
-          const costShort = Object.entries(bp.cost)
-            .map(([k, v]) => `${v}${k[0].toUpperCase()}`)
-            .join('');
-          return (
+      {/* BOTTOM HORIZONTAL HOTBAR + COMPACT BUILD DRAWER */}
+      <div className="pointer-events-auto absolute bottom-2.5 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 sm:bottom-3.5">
+        {/* Expanded Build Piece Row (appears smoothly above hotbar when Build mode is active) */}
+        {hud.buildMode && (
+          <div
+            className="flex max-w-[92vw] items-center gap-1 overflow-x-auto rounded-lg border border-[#4de38f]/40 p-1 shadow-xl"
+            style={{ backgroundColor: 'rgba(8, 12, 17, 0.84)' }}
+          >
+            {/* Wood / Stone Material Toggle */}
             <button
-              key={bp.id}
               type="button"
-              onClick={() => onSelectBuildPiece(bp.id)}
-              aria-label={`Build ${bp.name}`}
-              title={`${bp.name} (${idx + 2})`}
-              className={`relative flex h-10 w-10 flex-col items-center justify-center rounded border transition-transform active:scale-95 sm:h-11 sm:w-11 ${
-                isSelected
-                  ? 'border-[#4de38f] bg-[#246142]/55 text-[#88f5b8] shadow-inner'
-                  : 'border-white/12 bg-black/30 text-[#ebe6dc]/75 hover:bg-white/10'
+              onClick={onToggleBuildMaterial}
+              aria-label="Toggle Wood or Stone"
+              title="Material (G)"
+              className={`flex h-9 shrink-0 items-center justify-center gap-1 rounded border px-2 font-mono text-[9px] font-bold active:scale-95 ${
+                hud.buildMaterial === 'stone'
+                  ? 'border-[#b9c2d0] bg-[#4a5568]/65 text-[#e8eef7]'
+                  : 'border-[#c9a461] bg-[#6e4a2a]/65 text-[#f7ddb2]'
               }`}
             >
-              <span className="absolute left-1 top-0.5 font-mono text-[8px] opacity-55">
-                {idx + 2}
-              </span>
-              <BuildPieceIcon piece={bp.id} className="h-4 w-4" />
-              <span className="mt-0.5 font-mono text-[7px] leading-none opacity-80">
-                {costShort}
-              </span>
+              {hud.buildMaterial === 'stone' ? (
+                <Mountain className="h-3.5 w-3.5" />
+              ) : (
+                <Trees className="h-3.5 w-3.5" />
+              )}
+              <span>{hud.buildMaterial === 'stone' ? 'S' : 'W'}</span>
             </button>
-          );
-        })}
 
-        {/* Rotate Build Piece Button (appears seamlessly inside hotbar when building) */}
-        {hud.buildMode && (
+            {BUILD_PIECES.map((bp) => {
+              const activeCost =
+                bp.supportsMaterial && hud.buildMaterial === 'stone' && bp.stoneCost
+                  ? bp.stoneCost
+                  : bp.cost;
+              const costNum = Object.values(activeCost).reduce((a, b) => a + (b ?? 0), 0);
+              const isSelected = !hud.demolishMode && hud.activeBuildPiece === bp.id;
+              return (
+                <button
+                  key={bp.id}
+                  type="button"
+                  onClick={() => onSelectBuildPiece(bp.id)}
+                  aria-label={`Build ${bp.name}`}
+                  title={bp.name}
+                  className={`relative flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded border transition-transform active:scale-95 ${
+                    isSelected
+                      ? 'border-[#4de38f] bg-[#246142]/65 text-[#92f8be]'
+                      : 'border-white/12 bg-black/30 text-[#ebe6dc]/75 hover:bg-white/10'
+                  }`}
+                >
+                  <BuildPieceIcon piece={bp.id} className="h-3.5 w-3.5" />
+                  <span className="font-mono text-[7px] leading-none opacity-80">{costNum}</span>
+                </button>
+              );
+            })}
+
+            {/* 45° Rotation button */}
+            <button
+              type="button"
+              onClick={onRotateBuild}
+              aria-label="Rotate 45 degrees"
+              title="Rotate 45° (R)"
+              className="flex h-9 shrink-0 flex-col items-center justify-center rounded border border-[#e2b86f]/55 bg-black/40 px-1.5 text-[#e2b86f] active:scale-95"
+            >
+              <RotateCw className="h-3.5 w-3.5" />
+              <span className="font-mono text-[7px] leading-none">{hud.buildRotationDeg}°</span>
+            </button>
+
+            {/* Demolish / Remove button */}
+            <button
+              type="button"
+              onClick={onToggleDemolish}
+              aria-label="Demolish structure"
+              title="Demolish (X)"
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded border active:scale-95 ${
+                hud.demolishMode
+                  ? 'border-[#ff6b6b] bg-[#7f1d1d]/75 text-[#ffb4b4]'
+                  : 'border-white/15 bg-black/35 text-[#ebe6dc]/75 hover:bg-white/10'
+              }`}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Primary Compact Hotbar: Slot 1 Axe | Slot 2 Steel Longsword | Slot 3 Build */}
+        <div
+          className="flex items-center gap-1.5 rounded-lg border border-[#c9a461]/35 p-1 shadow-2xl sm:p-1.5"
+          style={{ backgroundColor: 'rgba(8, 12, 17, 0.78)' }}
+        >
+          {/* Slot 1: Forged Axe */}
           <button
             type="button"
-            onClick={onRotateBuild}
-            aria-label="Rotate build piece"
-            title="Rotate (R)"
-            className="ml-0.5 flex h-10 w-9 items-center justify-center rounded border border-[#e2b86f]/50 bg-black/40 text-[#e2b86f] active:scale-95 sm:h-11 sm:w-10"
+            onClick={() => onEquipTool('axe')}
+            aria-label="Equip Forged Axe"
+            title="Forged Axe (1)"
+            className={`relative flex h-10 w-11 items-center justify-center rounded border transition-transform active:scale-95 sm:h-11 sm:w-12 ${
+              hud.equippedTool === 'axe'
+                ? 'border-[#f0cf82] bg-[#c9a461]/32 text-[#ffe08c]'
+                : 'border-white/12 bg-black/30 text-[#ebe6dc]/75 hover:bg-white/10'
+            }`}
           >
-            <RotateCw className="h-4 w-4" />
+            <span className="absolute left-1 top-0.5 font-mono text-[8px] opacity-60">1</span>
+            <Axe className="h-5 w-5" />
           </button>
-        )}
+
+          {/* Slot 2: Steel Longsword */}
+          <button
+            type="button"
+            onClick={() => onEquipTool('sword')}
+            aria-label="Equip Steel Longsword"
+            title="Steel Longsword (2)"
+            className={`relative flex h-10 w-11 items-center justify-center rounded border transition-transform active:scale-95 sm:h-11 sm:w-12 ${
+              hud.equippedTool === 'sword'
+                ? 'border-[#9ce8ff] bg-[#1e526b]/55 text-[#d4f7ff]'
+                : 'border-white/12 bg-black/30 text-[#ebe6dc]/75 hover:bg-white/10'
+            }`}
+          >
+            <span className="absolute left-1 top-0.5 font-mono text-[8px] opacity-60">2</span>
+            <Sword className="h-5 w-5" />
+          </button>
+
+          {/* Slot 3: Build Mode Toggle */}
+          <button
+            type="button"
+            onClick={() => onEquipTool(hud.buildMode ? 'axe' : 'build')}
+            aria-label="Toggle Build Mode"
+            title="Build (B)"
+            className={`relative flex h-10 w-11 items-center justify-center rounded border transition-transform active:scale-95 sm:h-11 sm:w-12 ${
+              hud.buildMode
+                ? 'border-[#4de38f] bg-[#246142]/60 text-[#92f8be]'
+                : 'border-white/12 bg-black/30 text-[#ebe6dc]/75 hover:bg-white/10'
+            }`}
+          >
+            <span className="absolute left-1 top-0.5 font-mono text-[8px] opacity-60">B</span>
+            <Hammer className="h-5 w-5" />
+          </button>
+        </div>
       </div>
 
       {/* Desktop bottom-right minimal coordinates */}
@@ -431,9 +562,31 @@ export function HUD({
         </div>
       )}
 
-      {/* Landscape Mobile Icon-Only Controls (radial joystick + circular graphical SVG action buttons) */}
+      {/* Landscape Mobile Icon-Only Controls */}
       {showTouchControls && (
         <>
+          {/* PUBG-STYLE SPRINT-LOCK BUTTON DIRECTLY ABOVE LEFT JOYSTICK */}
+          <button
+            type="button"
+            aria-label="Sprint Lock"
+            onTouchStart={(e) => {
+              e.preventDefault();
+              setAutoRun(!autoRunLocked);
+            }}
+            className={`pointer-events-auto absolute bottom-[132px] left-[46px] flex h-10 w-10 items-center justify-center rounded-full border shadow-lg transition-all sm:bottom-[146px] sm:left-[54px] sm:h-11 sm:w-11 ${
+              autoRunLocked || dragIntoSprintLock
+                ? 'scale-110 border-[#ffe08c] bg-[#c9a461]/90 text-[#0b1016]'
+                : 'border-white/30 text-[#f5efe2]'
+            }`}
+            style={
+              autoRunLocked || dragIntoSprintLock
+                ? undefined
+                : { backgroundColor: 'rgba(8, 12, 17, 0.56)' }
+            }
+          >
+            <Wind className="h-4 w-4 sm:h-5 sm:w-5" />
+          </button>
+
           {/* Left-thumb directional joystick */}
           <div
             aria-label="Movement joystick"
@@ -454,7 +607,9 @@ export function HUD({
             <div
               className="flex h-10 w-10 items-center justify-center rounded-full border border-[#f5e3ba]/60 shadow-lg"
               style={{
-                backgroundColor: 'rgba(201, 164, 97, 0.82)',
+                backgroundColor: autoRunLocked
+                  ? 'rgba(240, 207, 130, 0.92)'
+                  : 'rgba(201, 164, 97, 0.82)',
                 transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)`,
               }}
             >
@@ -464,7 +619,7 @@ export function HUD({
 
           {/* Right-thumb arc of crisp graphical icon-only action buttons (ZERO text labels!) */}
           <div className="pointer-events-auto absolute bottom-5 right-5 flex flex-col items-end gap-2">
-            {/* Upper row: Gather/Fish + Axe/Place */}
+            {/* Upper row: Gather/Fish + Primary Attack/Place/Demolish */}
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -480,27 +635,51 @@ export function HUD({
               </button>
               <button
                 type="button"
-                aria-label={hud.buildMode ? 'Place structure' : 'Swing axe'}
+                aria-label={
+                  hud.demolishMode
+                    ? 'Demolish'
+                    : hud.buildMode
+                      ? 'Place structure'
+                      : hud.equippedTool === 'sword'
+                        ? 'Slash sword'
+                        : 'Swing axe'
+                }
                 onTouchStart={(e) => {
                   e.preventDefault();
                   onPrimaryAction();
                 }}
                 className={`flex h-13 w-13 items-center justify-center rounded-full border shadow-lg active:scale-95 ${
-                  hud.buildMode
-                    ? 'border-[#4de38f]/80 text-[#4de38f]'
-                    : 'border-[#e2b86f]/75 text-[#f5e3ba]'
+                  hud.demolishMode
+                    ? 'border-[#ff6b6b]/85 text-[#ff8a8a]'
+                    : hud.buildMode
+                      ? 'border-[#4de38f]/80 text-[#4de38f]'
+                      : hud.equippedTool === 'sword'
+                        ? 'border-[#9ce8ff]/80 text-[#d4f7ff]'
+                        : 'border-[#e2b86f]/75 text-[#f5e3ba]'
                 }`}
                 style={{
-                  backgroundColor: hud.buildMode
-                    ? 'rgba(26, 78, 52, 0.72)'
-                    : 'rgba(130, 74, 34, 0.64)',
+                  backgroundColor: hud.demolishMode
+                    ? 'rgba(110, 26, 26, 0.72)'
+                    : hud.buildMode
+                      ? 'rgba(26, 78, 52, 0.72)'
+                      : hud.equippedTool === 'sword'
+                        ? 'rgba(26, 68, 92, 0.72)'
+                        : 'rgba(130, 74, 34, 0.64)',
                 }}
               >
-                {hud.buildMode ? <Hammer className="h-6 w-6" /> : <Axe className="h-6 w-6" />}
+                {hud.demolishMode ? (
+                  <Trash2 className="h-6 w-6" />
+                ) : hud.buildMode ? (
+                  <Hammer className="h-6 w-6" />
+                ) : hud.equippedTool === 'sword' ? (
+                  <Sword className="h-6 w-6" />
+                ) : (
+                  <Axe className="h-6 w-6" />
+                )}
               </button>
             </div>
 
-            {/* Lower row: Crouch + Sprint + Jump */}
+            {/* Lower row: Crouch + Jump */}
             <div className="flex items-end gap-2">
               <button
                 type="button"
@@ -521,27 +700,6 @@ export function HUD({
                 style={crouchActive ? undefined : { backgroundColor: 'rgba(8, 12, 17, 0.56)' }}
               >
                 <ArrowDownToLine className="h-4 w-4" />
-              </button>
-
-              <button
-                type="button"
-                aria-label="Sprint"
-                onTouchStart={(e) => {
-                  e.preventDefault();
-                  setSprintActive((prev) => {
-                    const next = !prev;
-                    if (inputRef.current) inputRef.current.touch.sprint = next;
-                    return next;
-                  });
-                }}
-                className={`flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${
-                  sprintActive
-                    ? 'border-[#e2b86f] bg-[#c9a461]/80 text-[#0b1016]'
-                    : 'border-white/25 text-[#ebe6dc]'
-                }`}
-                style={sprintActive ? undefined : { backgroundColor: 'rgba(8, 12, 17, 0.56)' }}
-              >
-                <Wind className="h-4 w-4" />
               </button>
 
               <button
