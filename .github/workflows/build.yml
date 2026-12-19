@@ -19,10 +19,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Install dependencies
-        run: npm ci || npm install
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install --no-audit --no-fund --legacy-peer-deps
+          fi
 
       - name: Type check
         run: npm run lint
@@ -49,13 +53,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
-      - name: Setup Java 21
+      - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
@@ -66,12 +69,9 @@ jobs:
           name: eclipse-web-dist
           path: dist/
 
-      - name: Install project dependencies
-        run: npm ci || npm install
-
-      - name: Configure Capacitor for Android (landscape fullscreen)
+      - name: Install Capacitor and configure Android (landscape fullscreen)
         run: |
-          npm install --no-save @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npm install --no-save --no-audit --no-fund --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
           cat > capacitor.config.json <<'EOF'
           {
             "appId": "com.eclipse.forgottenwilds",
