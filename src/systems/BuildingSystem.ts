@@ -166,8 +166,12 @@ export class BuildingSystem {
   }
 
   public update(elapsed: number, playerPos: THREE.Vector3, lookDir: THREE.Vector3, inventory: InventorySystem): void {
-    // Flicker placed campfires & torches
+    // Flicker nearby campfires & torches and disable distant lights to save GPU
     for (const f of this.flames) {
+      const p = f.light.parent ? f.light.parent.position : f.light.position;
+      const dSq = (p.x - playerPos.x) * (p.x - playerPos.x) + (p.z - playerPos.z) * (p.z - playerPos.z);
+      f.light.visible = dSq < 42 * 42;
+      if (!f.light.visible) continue;
       f.light.intensity = f.base * (0.85 + Math.sin(elapsed * 8.5 + f.phase) * 0.12 + Math.cos(elapsed * 13 + f.phase) * 0.05);
     }
 

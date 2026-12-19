@@ -56,12 +56,24 @@ export function MainMenu({ settings, onStart, onOpenSettings, onToggleMute }: Ma
           <span>Ancient Ruins</span>
         </div>
 
-        <h1 className="font-display text-4xl font-semibold tracking-[0.14em] text-[#f5efe2] sm:text-5xl md:text-6xl">
-          ECLIPSE
-        </h1>
-        <p className="font-display mt-1 text-base tracking-[0.2em] text-[#ebe6dc]/85 sm:text-lg md:text-xl">
-          The Forgotten Wilds
-        </p>
+        <div className="mb-3 flex items-center gap-3.5">
+          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full border border-[#c9a461]/60 shadow-lg sm:h-14 sm:w-14">
+            <img
+              src="./icon.jpg"
+              alt="Eclipse logo"
+              className="h-full w-full scale-105 object-cover"
+              draggable={false}
+            />
+          </div>
+          <div>
+            <h1 className="font-display text-3xl font-semibold leading-none tracking-[0.14em] text-[#f5efe2] sm:text-5xl md:text-6xl">
+              ECLIPSE
+            </h1>
+            <p className="font-display mt-1 text-xs tracking-[0.22em] text-[#ebe6dc]/85 sm:text-base md:text-lg">
+              The Forgotten Wilds
+            </p>
+          </div>
+        </div>
 
         <p className="mt-2.5 hidden max-w-md text-sm leading-relaxed text-[#ebe6dc]/75 sm:block md:mt-4">
           Step beneath a dimmed sun into an ancient wilderness. Explore moss-draped sanctuaries,

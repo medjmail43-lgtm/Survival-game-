@@ -376,9 +376,10 @@ export class TerrainManager {
   }
 
   /**
-   * Generates a crisp top-down radar texture once on boot for the GTA-style minimap & Full Map.
+   * Generates a crisp high-resolution radar & world map texture with clearly
+   * rendered trails, winding river, swamp, citadel, dragon crags, and contour lines.
    */
-  public generateMinimapDataUrl(size = 256): string {
+  public generateMinimapDataUrl(size = 512): string {
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
@@ -393,46 +394,44 @@ export class TerrainManager {
         const x = ((px / size) * 2 - 1) * half;
         const h = this.getHeightAt(x, z);
         const swamp = Math.hypot(x + 88, z - 54) < 42;
-        const castle = Math.hypot(x - 108, z + 88) < 24;
-        const nestN = Math.hypot(x + 116, z + 102) < 20;
-        const nestE = Math.hypot(x - 132, z - 34) < 20;
-        const path = this.getPathWeight(x, z) > 0.35;
+        const castle = Math.hypot(x - 108, z + 88) < 25;
+        const nestN = Math.hypot(x + 116, z + 102) < 22;
+        const nestE = Math.hypot(x - 132, z - 34) < 22;
+        const riverW = this.getRiverWeight(x, z);
 
-        let r = 46;
-        let g = 68;
-        let b = 42;
+        let r = 42;
+        let g = 62;
+        let b = 38;
 
-        if (h < WATER_LEVEL) {
+        if (h < WATER_LEVEL || riverW > 0.35) {
           if (swamp) {
-            r = 44; g = 62; b = 44;
+            r = 40; g = 66; b = 46;
           } else {
             const deep = clamp((WATER_LEVEL - h) / 4, 0, 1);
-            r = lerp(42, 16, deep);
-            g = lerp(116, 48, deep);
-            b = lerp(136, 78, deep);
+            r = lerp(48, 16, deep);
+            g = lerp(130, 56, deep);
+            b = lerp(152, 92, deep);
           }
         } else if (nestN || nestE) {
-          r = 68; g = 40; b = 32;
+          r = 78; g = 42; b = 32;
         } else if (castle) {
-          r = 122; g = 118; b = 112;
+          r = 128; g = 124; b = 116;
         } else if (swamp) {
-          r = 42; g = 58; b = 36;
-        } else if (path) {
-          r = 120; g = 98; b = 70;
+          r = 38; g = 58; b = 38;
         } else if (h > 27) {
-          r = 165; g = 172; b = 182;
+          r = 158; g = 166; b = 178;
         } else if (h > 13) {
-          r = 88; g = 90; b = 96;
+          r = 84; g = 88; b = 94;
         } else {
-          const shade = clamp(0.75 + (h / 18) * 0.45, 0.7, 1.15);
-          r = Math.round(44 * shade);
-          g = Math.round(70 * shade);
-          b = Math.round(40 * shade);
+          const shade = clamp(0.76 + (h / 18) * 0.42, 0.68, 1.15);
+          r = Math.round(42 * shade);
+          g = Math.round(68 * shade);
+          b = Math.round(38 * shade);
         }
 
-        // Subtle topographic contour rings every 6m elevation
-        if (h > WATER_LEVEL && Math.abs((h % 6) - 3) > 2.72) {
-          r *= 0.86; g *= 0.86; b *= 0.86;
+        // Crisp topographic elevation contour rings every 5m
+        if (h > WATER_LEVEL && Math.abs((h % 5) - 2.5) > 2.28) {
+          r *= 0.84; g *= 0.84; b *= 0.84;
         }
 
         const idx = (py * size + px) * 4;
@@ -443,7 +442,74 @@ export class TerrainManager {
       }
     }
     ctx.putImageData(img, 0, 0);
-    return canvas.toDataURL('image/png');
+
+    const toPx = (wx: number, wz: number): [number, number] => [
+      ((wx + half) / this.size) * size,
+      ((wz + half) / this.size) * size,
+    ];
+
+    // Draw clean subtle vector grid for professional tactical GTA map look
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.lineWidth = 1;
+    const step = size / 8;
+    for (let i = 1; i < 8; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * step, 0);
+      ctx.lineTo(i * step, size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i * step);
+      ctx.lineTo(size, i * step);
+      ctx.stroke();
+    }
+
+    // Draw river ribbon cleanly
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(66, 178, 206, 0.72)';
+    ctx.lineWidth = Math.max(4, size * 0.012);
+    ctx.beginPath();
+    RIVER_SEGMENTS.forEach(([x1, z1, x2, z2], idx) => {
+      const [sx, sy] = toPx(x1, z1);
+      const [ex, ey] = toPx(x2, z2);
+      if (idx === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+      ctx.lineTo(ex, ey);
+    });
+    ctx.stroke();
+
+    // Draw crisp GTA-style sandy roads with dark casing connecting all major landmarks
+    ctx.strokeStyle = 'rgba(18, 16, 12, 0.58)';
+    ctx.lineWidth = Math.max(4.5, size * 0.0115);
+    for (const [x1, z1, x2, z2] of PATH_SEGMENTS) {
+      const [sx, sy] = toPx(x1, z1);
+      const [ex, ey] = toPx(x2, z2);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(218, 192, 138, 0.88)';
+    ctx.lineWidth = Math.max(2.2, size * 0.0056);
+    for (const [x1, z1, x2, z2] of PATH_SEGMENTS) {
+      const [sx, sy] = toPx(x1, z1);
+      const [ex, ey] = toPx(x2, z2);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(ex, ey);
+      ctx.stroke();
+    }
+
+    // Castle footprint outline
+    const [cx, cz] = toPx(108, -88);
+    const castleBox = (28 / this.size) * size;
+    ctx.strokeStyle = 'rgba(240, 178, 137, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(cx - castleBox * 0.5, cz - castleBox * 0.5, castleBox, castleBox);
+    ctx.restore();
+
+    return canvas.toDataURL('image/jpeg', 0.88);
   }
 
   public dispose(): void {

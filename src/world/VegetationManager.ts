@@ -245,8 +245,9 @@ export class VegetationManager {
   private readonly extraTextures: THREE.Texture[] = [];
   private mushMat: THREE.MeshStandardMaterial | null = null;
   private flowerMat: THREE.MeshStandardMaterial | null = null;
+  private readonly detailGroups: Array<{ mesh: THREE.Object3D; cx: number; cz: number; maxDistSq: number }> = [];
 
-  constructor(terrain: TerrainManager, textures: ProceduralTextureSet) {
+  constructor(terrain: TerrainManager, textures: ProceduralTextureSet, isMobile = false) {
     const rng = new SeededRandom(2026);
     const dummy = new THREE.Object3D();
     const color = new THREE.Color();
@@ -326,9 +327,10 @@ export class VegetationManager {
     });
 
     // 1. Place Ancient Oaks across the expanded Enchanted Forest
+    const oakTarget = isMobile ? 105 : 155;
     const oakMatrices: THREE.Matrix4[] = [];
     const oakColors: THREE.Color[] = [];
-    for (let i = 0; i < 950 && oakMatrices.length < 160; i++) {
+    for (let i = 0; i < 950 && oakMatrices.length < oakTarget; i++) {
       const a = rng.range(0, Math.PI * 2);
       const r = rng.range(10, 158);
       const x = Math.cos(a) * r;
@@ -348,12 +350,13 @@ export class VegetationManager {
       oakColors.push(new THREE.Color().setHSL(rng.range(0.22, 0.29), rng.range(0.20, 0.34), rng.range(0.38, 0.54)));
       this.colliders.push({ x, z, radius: 0.56 * s, tag: 'tree_oak' });
     }
-    this.addInstancedPair(buildOakTrunkGeo(), oakBarkMat, buildOakCanopyGeo(), oakLeafMat, oakMatrices, oakColors, true);
+    this.addInstancedPair(buildOakTrunkGeo(), oakBarkMat, buildOakCanopyGeo(), oakLeafMat, oakMatrices, oakColors, !isMobile);
 
     // 2. Place Mountain Pines across slopes, high ridges & outer valley rim
+    const pineTarget = isMobile ? 155 : 225;
     const pineMatrices: THREE.Matrix4[] = [];
     const pineColors: THREE.Color[] = [];
-    for (let i = 0; i < 1400 && pineMatrices.length < 235; i++) {
+    for (let i = 0; i < 1400 && pineMatrices.length < pineTarget; i++) {
       const a = rng.range(0, Math.PI * 2);
       const r = rng.range(30, 206);
       const x = Math.cos(a) * r;
@@ -373,12 +376,13 @@ export class VegetationManager {
       pineColors.push(new THREE.Color().setHSL(rng.range(0.36, 0.43), rng.range(0.18, 0.30), rng.range(0.32, 0.46)));
       this.colliders.push({ x, z, radius: 0.42 * s, tag: 'tree_pine' });
     }
-    this.addInstancedPair(buildPineTrunkGeo(), oakBarkMat, buildPineCanopyGeo(), pineMat, pineMatrices, pineColors, true);
+    this.addInstancedPair(buildPineTrunkGeo(), oakBarkMat, buildPineCanopyGeo(), pineMat, pineMatrices, pineColors, !isMobile);
 
     // 3. Place graceful Silver Birches near meadows & lake shoreline
+    const birchTarget = isMobile ? 42 : 64;
     const birchMatrices: THREE.Matrix4[] = [];
     const birchColors: THREE.Color[] = [];
-    for (let i = 0; i < 650 && birchMatrices.length < 64; i++) {
+    for (let i = 0; i < 650 && birchMatrices.length < birchTarget; i++) {
       const a = rng.range(0, Math.PI * 2);
       const r = rng.range(11, 134);
       const x = Math.cos(a) * r;
@@ -398,13 +402,14 @@ export class VegetationManager {
       birchColors.push(new THREE.Color().setHSL(rng.range(0.13, 0.22), rng.range(0.28, 0.42), rng.range(0.46, 0.62)));
       this.colliders.push({ x, z, radius: 0.36 * s, tag: 'tree_birch' });
     }
-    this.addInstancedPair(buildBirchTrunkGeo(), birchBarkMat, buildBirchCanopyGeo(), birchLeafMat, birchMatrices, birchColors, true);
+    this.addInstancedPair(buildBirchTrunkGeo(), birchBarkMat, buildBirchCanopyGeo(), birchLeafMat, birchMatrices, birchColors, !isMobile);
 
     // 4. Sculpted Boulders & underwater lakebed rocks
+    const rockTarget = isMobile ? 88 : 132;
     const rockGeo = buildBoulderGeo();
     const rockMatrices: THREE.Matrix4[] = [];
     const rockColors: THREE.Color[] = [];
-    for (let i = 0; i < 650 && rockMatrices.length < 135; i++) {
+    for (let i = 0; i < 650 && rockMatrices.length < rockTarget; i++) {
       const x = rng.range(-175, 175);
       const z = rng.range(-175, 175);
       if (Math.hypot(x, z - 18) < 8) continue;
@@ -451,12 +456,12 @@ export class VegetationManager {
     injectWindSway(grassMat, this.windUniform, 0.22);
 
     const grassGeo = buildGrassTuftGeo();
-    const grassCount = 920;
+    const grassCount = isMobile ? 420 : 840;
     const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, grassCount);
     let gi = 0;
-    for (let attempt = 0; attempt < 2600 && gi < grassCount; attempt++) {
+    for (let attempt = 0; attempt < 2400 && gi < grassCount; attempt++) {
       const a = rng.range(0, Math.PI * 2);
-      const r = rng.range(2.5, 92);
+      const r = rng.range(2.5, 86);
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r + 8;
       if (terrain.getPathWeight(x, z) > 0.42) continue;
@@ -477,9 +482,10 @@ export class VegetationManager {
       gi++;
     }
     grassInst.count = gi;
-    grassInst.receiveShadow = true;
+    grassInst.receiveShadow = !isMobile;
     grassInst.computeBoundingSphere();
     this.group.add(grassInst);
+    this.detailGroups.push({ mesh: grassInst, cx: 0, cz: 8, maxDistSq: 118 * 118 });
 
     // 6. Bioluminescent Forest Mushrooms & Magical Moon-Blooms
     this.buildGlowingFlora(terrain, rng);
@@ -528,6 +534,7 @@ export class VegetationManager {
     for (let i = 0; i < reedMatrices.length; i++) reedInst.setMatrixAt(i, reedMatrices[i]);
     reedInst.computeBoundingSphere();
     this.group.add(reedInst);
+    this.detailGroups.push({ mesh: reedInst, cx: 52, cz: 12, maxDistSq: 86 * 86 });
   }
 
   private buildGlowingFlora(terrain: TerrainManager, rng: SeededRandom): void {
@@ -585,6 +592,10 @@ export class VegetationManager {
     mushInst.computeBoundingSphere();
     flowerInst.computeBoundingSphere();
     this.group.add(mushInst, flowerInst);
+    this.detailGroups.push(
+      { mesh: mushInst, cx: 0, cz: 6, maxDistSq: 96 * 96 },
+      { mesh: flowerInst, cx: 0, cz: 6, maxDistSq: 96 * 96 }
+    );
   }
 
   private addInstancedPair(
@@ -624,7 +635,13 @@ export class VegetationManager {
     return false;
   }
 
-  public update(elapsed: number, nightFactor = 0, duskFactor = 0, sunColor?: THREE.Color): void {
+  public update(
+    elapsed: number,
+    nightFactor = 0,
+    duskFactor = 0,
+    sunColor?: THREE.Color,
+    playerPos?: THREE.Vector3
+  ): void {
     this.windUniform.uTime.value = clamp(elapsed, 0, 1e6);
     this.windUniform.uNightFactor.value = nightFactor;
     this.windUniform.uDuskFactor.value = duskFactor;
@@ -637,6 +654,13 @@ export class VegetationManager {
     }
     if (this.flowerMat) {
       this.flowerMat.emissiveIntensity = 0.2 + duskFactor * 0.45 + nightFactor * 1.35;
+    }
+    // Hide distant ground-cover groups (grass, reeds, mushrooms, flowers) when far away
+    if (playerPos) {
+      for (const dg of this.detailGroups) {
+        const dSq = (dg.cx - playerPos.x) * (dg.cx - playerPos.x) + (dg.cz - playerPos.z) * (dg.cz - playerPos.z);
+        dg.mesh.visible = dSq < dg.maxDistSq;
+      }
     }
   }
 

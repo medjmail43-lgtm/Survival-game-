@@ -26,13 +26,13 @@ export class WorldManager {
   private extraPlatforms: WalkablePlatform[] = [];
   private extraColliders: CircleCollider[] = [];
 
-  constructor(textures: ProceduralTextureSet) {
-    this.terrain = new TerrainManager(textures, 168);
+  constructor(textures: ProceduralTextureSet, isMobile = false) {
+    this.terrain = new TerrainManager(textures, isMobile ? 124 : 152);
     this.water = new WaterSystem(this.terrain, textures);
     this.landmarks = new LandmarksManager(this.terrain, textures);
-    this.vegetation = new VegetationManager(this.terrain, textures);
-    this.particles = new AtmosphereParticles(this.terrain, textures);
-    this.minimapDataUrl = this.terrain.generateMinimapDataUrl(256);
+    this.vegetation = new VegetationManager(this.terrain, textures, isMobile);
+    this.particles = new AtmosphereParticles(this.terrain, textures, isMobile);
+    this.minimapDataUrl = this.terrain.generateMinimapDataUrl(512);
 
     this.group.add(
       this.terrain.mesh,
@@ -170,12 +170,13 @@ export class WorldManager {
     fogColor: THREE.Color,
     fogDensity: number,
     nightFactor = 0,
-    duskFactor = 0
+    duskFactor = 0,
+    playerPos?: THREE.Vector3
   ): void {
-    this.water.update(elapsed, sunDir, sunColor, skyColor, fogColor, fogDensity, nightFactor, duskFactor);
-    this.landmarks.update(elapsed, nightFactor);
-    this.vegetation.update(elapsed, nightFactor, duskFactor, sunColor);
-    this.particles.update(elapsed);
+    this.water.update(elapsed, sunDir, sunColor, skyColor, fogColor, fogDensity, nightFactor, duskFactor, playerPos);
+    this.landmarks.update(elapsed, nightFactor, playerPos);
+    this.vegetation.update(elapsed, nightFactor, duskFactor, sunColor, playerPos);
+    this.particles.update(elapsed, playerPos);
   }
 
   public dispose(): void {

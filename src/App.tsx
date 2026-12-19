@@ -2,13 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { RotateCw } from 'lucide-react';
 import { Game } from './core/Game';
 import type { InputManager } from './core/InputManager';
-import { DEFAULT_SETTINGS, GameSettings, HudSnapshot, WORLD_LOCATIONS } from './types/game';
+import {
+  BUILD_PIECES,
+  DEFAULT_SETTINGS,
+  GameSettings,
+  HudSnapshot,
+  WORLD_LOCATIONS,
+} from './types/game';
 import { MainMenu } from './ui/MainMenu';
 import { HUD } from './ui/HUD';
 import { PauseMenu } from './ui/PauseMenu';
 import { SettingsPanel } from './ui/SettingsPanel';
 import { FullMapOverlay } from './ui/FullMapOverlay';
 import { InventoryPanel } from './ui/InventoryPanel';
+import { LoadingScreen } from './ui/LoadingScreen';
 
 const INITIAL_HUD: HudSnapshot = {
   mode: 'menu',
@@ -58,6 +65,9 @@ export default function App() {
   const inputRef = useRef<InputManager | null>(null);
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
+  const [bootProgress, setBootProgress] = useState(14);
+  const [bootStage, setBootStage] = useState('Initializing engine...');
+  const [isLoading, setIsLoading] = useState(true);
   const [minimapUrl, setMinimapUrl] = useState('');
   const [mapOpen, setMapOpen] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
@@ -66,7 +76,8 @@ export default function App() {
     const mobile = isTouchPhoneOrTablet();
     return {
       ...DEFAULT_SETTINGS,
-      graphics: mobile ? 'medium' : 'high',
+      // Optimized light profile for smooth FPS on Galaxy A05s / Snapdragon 680 + 4GB RAM
+      graphics: mobile ? 'low' : 'high',
       showTouchControls: mobile,
     };
   });
@@ -87,39 +98,81 @@ export default function App() {
     };
   }, []);
 
+  // Attempt automatic landscape lock smoothly on load/first touch where browser allows
+  useEffect(() => {
+    if (!isTouchPhoneOrTablet()) return;
+    const tryLandscape = () => {
+      try {
+        const orient = screen.orientation as ScreenOrientation & {
+          lock?: (mode: string) => Promise<void>;
+        };
+        if (orient?.lock) void orient.lock('landscape').catch(() => {});
+      } catch {
+        // Native APK already enforces sensorLandscape immediately at launch
+      }
+    };
+    tryLandscape();
+    window.addEventListener('touchend', tryLandscape, { once: true });
+    return () => window.removeEventListener('touchend', tryLandscape);
+  }, []);
+
   useEffect(() => {
     const container = mountRef.current;
     if (!container) return;
 
-    try {
-      const game = new Game(container, (snapshot) => {
-        setHud(snapshot);
-      });
-      gameRef.current = game;
-      inputRef.current = game.inputManager;
-      setMinimapUrl(game.minimapDataUrl);
-      game.applySettings(settings);
-    } catch (err) {
-      setWebglError(
-        err instanceof Error ? err.message : 'Unable to initialize WebGL 3D renderer.'
-      );
-    }
+    let cancelled = false;
+    setBootProgress(28);
+    setBootStage('Sculpting terrain & rivers...');
+
+    // Defer heavy WebGL world creation by one frame so the branded LoadingScreen paints immediately
+    const bootTimer = window.setTimeout(() => {
+      if (cancelled) return;
+      try {
+        setBootProgress(58);
+        setBootStage('Spawning forest, castle & nests...');
+        const game = new Game(container, (snapshot) => {
+          setHud(snapshot);
+        });
+        gameRef.current = game;
+        inputRef.current = game.inputManager;
+        setMinimapUrl(game.minimapDataUrl);
+        game.applySettings(settings);
+
+        setBootProgress(92);
+        setBootStage('Preparing shaders...');
+        window.setTimeout(() => {
+          if (cancelled) return;
+          setBootProgress(100);
+          setBootStage('Ready');
+          window.setTimeout(() => {
+            if (!cancelled) setIsLoading(false);
+          }, 220);
+        }, 180);
+      } catch (err) {
+        setWebglError(
+          err instanceof Error ? err.message : 'Unable to initialize WebGL 3D renderer.'
+        );
+        setIsLoading(false);
+      }
+    }, 60);
 
     return () => {
+      cancelled = true;
+      window.clearTimeout(bootTimer);
       gameRef.current?.dispose();
       gameRef.current = null;
       inputRef.current = null;
     };
-    // Intentionally initialize WebGL scene exactly once on mount
+    // Intentionally initialize WebGL scene once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync overlay pause flag into Game engine whenever Map/Backpack opens or closes
+  // Sync overlay pause flag into Game engine whenever Map/Backpack/Settings opens or closes
   useEffect(() => {
     gameRef.current?.setUiOverlayOpen(mapOpen || inventoryOpen || settingsOpen);
   }, [mapOpen, inventoryOpen, settingsOpen]);
 
-  // Global keyboard shortcuts for gameplay (map, backpack, build, rotate, cycle, gather, axe)
+  // Global keyboard shortcuts (hotbar 1-6, map, backpack, rotate, gather, axe)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (hud.mode !== 'playing') return;
@@ -131,6 +184,17 @@ export default function App() {
         e.preventDefault();
         setMapOpen(false);
         setInventoryOpen((v) => !v);
+      } else if (e.code === 'Digit1' && !mapOpen && !inventoryOpen) {
+        gameRef.current?.setBuildMode(false);
+      } else if (
+        ['Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].includes(e.code) &&
+        !mapOpen &&
+        !inventoryOpen
+      ) {
+        const idx = Number(e.code.replace('Digit', '')) - 2;
+        if (BUILD_PIECES[idx]) {
+          gameRef.current?.selectBuildPiece(BUILD_PIECES[idx].id);
+        }
       } else if (e.code === 'KeyB' && !mapOpen && !inventoryOpen) {
         gameRef.current?.toggleBuildMode();
       } else if (e.code === 'KeyR' && !mapOpen && !inventoryOpen) {
@@ -173,10 +237,13 @@ export default function App() {
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-[#080c11]">
-      {/* Isolated WebGL canvas host */}
+      {/* Isolated edge-to-edge WebGL canvas host */}
       <div ref={mountRef} className="absolute inset-0 h-full w-full" />
 
-      {hud.mode === 'menu' && !settingsOpen && (
+      {/* Branded Launch / Loading Screen using custom Eclipse emblem */}
+      {isLoading && <LoadingScreen progress={bootProgress} stage={bootStage} />}
+
+      {!isLoading && hud.mode === 'menu' && !settingsOpen && (
         <MainMenu
           settings={settings}
           onStart={() => gameRef.current?.startNewGame()}
@@ -185,7 +252,7 @@ export default function App() {
         />
       )}
 
-      {hud.mode === 'playing' && (
+      {!isLoading && hud.mode === 'playing' && (
         <HUD
           hud={hud}
           mapUrl={minimapUrl}
@@ -202,7 +269,7 @@ export default function App() {
             setMapOpen(false);
             setInventoryOpen(true);
           }}
-          onToggleBuildMode={() => gameRef.current?.toggleBuildMode()}
+          onSelectAxe={() => gameRef.current?.setBuildMode(false)}
           onSelectBuildPiece={(p) => gameRef.current?.selectBuildPiece(p)}
           onRotateBuild={() => gameRef.current?.rotateBuildPiece()}
           onPrimaryAction={() => gameRef.current?.performPrimaryAction()}
@@ -253,11 +320,11 @@ export default function App() {
         />
       )}
 
-      {/* Landscape-only guard overlay for phones held vertically */}
+      {/* Landscape-only guard overlay for phones held vertically in browser */}
       {isPortraitMobile && (
         <div
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center p-8 text-center text-[#ebe6dc]"
-          style={{ backgroundColor: 'rgba(6, 9, 14, 0.96)' }}
+          className="fixed inset-0 z-[120] flex flex-col items-center justify-center p-8 text-center text-[#ebe6dc]"
+          style={{ backgroundColor: 'rgba(6, 9, 14, 0.98)' }}
         >
           <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-[#c9a461]/45 text-[#e2b86f]">
             <RotateCw className="h-8 w-8" />

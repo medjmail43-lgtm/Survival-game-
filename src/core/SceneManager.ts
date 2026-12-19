@@ -76,13 +76,13 @@ export class SceneManager {
     const defaultDpr = this.isSoftwareGl
       ? 1
       : this.isMobileDevice
-        ? Math.min(window.devicePixelRatio, 1.25)
-        : Math.min(window.devicePixelRatio, 2);
+        ? Math.min(window.devicePixelRatio, 1.0)
+        : Math.min(window.devicePixelRatio, 1.75);
     this.renderer.setPixelRatio(defaultDpr);
     this.renderer.setSize(width, height);
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = this.isMobileDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-    this.maxAnisotropy = this.isMobileDevice ? 2 : Math.min(8, this.renderer.capabilities.getMaxAnisotropy() || 1);
+    this.maxAnisotropy = this.isMobileDevice ? 1 : Math.min(8, this.renderer.capabilities.getMaxAnisotropy() || 1);
 
     container.appendChild(this.renderer.domElement);
 
@@ -122,8 +122,8 @@ export class SceneManager {
     this.rimLight.position.set(-45, 24, 55);
     this.scene.add(this.rimLight);
 
-    // Atmospheric Eclipse Sky Dome with eclipsed sun / moon, corona, stars, and drifting cloud wisps
-    const skyGeo = new THREE.SphereGeometry(620, 28, 18);
+    // Atmospheric Eclipse Sky Dome (smaller radius stays inside tightened camera.far)
+    const skyGeo = new THREE.SphereGeometry(240, 22, 14);
     this.skyMaterial = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -240,33 +240,33 @@ export class SceneManager {
     }
 
     if (quality === 'low') {
-      // Tuned for rock-solid performance on Snapdragon 680 + 4GB RAM
-      this.renderer.setPixelRatio(1);
+      // Ultra-light profile tuned for maximum FPS & low RAM on Snapdragon 680 / Galaxy A05s
+      this.renderer.setPixelRatio(this.isMobileDevice ? 0.85 : 1);
       this.renderer.shadowMap.enabled = false;
       this.sunLight.castShadow = false;
-      this.camera.far = 480;
+      this.camera.far = 265;
     } else if (quality === 'medium') {
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.isMobileDevice ? 1.25 : 1.5));
+      this.renderer.setPixelRatio(this.isMobileDevice ? 1.0 : Math.min(window.devicePixelRatio, 1.4));
       this.renderer.shadowMap.enabled = true;
       this.sunLight.castShadow = true;
       this.sunLight.shadow.mapSize.set(1024, 1024);
-      const d = 48;
+      const d = this.isMobileDevice ? 38 : 48;
       this.sunLight.shadow.camera.left = -d;
       this.sunLight.shadow.camera.right = d;
       this.sunLight.shadow.camera.top = d;
       this.sunLight.shadow.camera.bottom = -d;
-      this.camera.far = 620;
+      this.camera.far = 310;
     } else {
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.isMobileDevice ? 1.25 : 2));
       this.renderer.shadowMap.enabled = true;
       this.sunLight.castShadow = true;
-      this.sunLight.shadow.mapSize.set(2048, 2048);
-      const d = 66;
+      this.sunLight.shadow.mapSize.set(this.isMobileDevice ? 1024 : 2048, this.isMobileDevice ? 1024 : 2048);
+      const d = this.isMobileDevice ? 48 : 66;
       this.sunLight.shadow.camera.left = -d;
       this.sunLight.shadow.camera.right = d;
       this.sunLight.shadow.camera.top = d;
       this.sunLight.shadow.camera.bottom = -d;
-      this.camera.far = 760;
+      this.camera.far = 520;
     }
     this.camera.updateProjectionMatrix();
     this.sunLight.shadow.camera.updateProjectionMatrix();

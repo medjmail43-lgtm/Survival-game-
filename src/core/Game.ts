@@ -72,7 +72,7 @@ export class Game {
 
     this.sceneManager = new SceneManager(container);
     this.textures = createProceduralTextures(this.sceneManager.getMaxAnisotropy());
-    this.world = new WorldManager(this.textures);
+    this.world = new WorldManager(this.textures, this.sceneManager.isMobileDevice);
     this.minimapDataUrl = this.world.minimapDataUrl;
     this.sceneManager.scene.add(this.world.group);
 
@@ -516,7 +516,7 @@ export class Game {
         }
       }
     );
-    this.harvestNodes.update(dt);
+    this.harvestNodes.update(dt, this.player.position);
 
     if (this.toast) {
       this.toast.timer -= dt;
@@ -541,7 +541,8 @@ export class Game {
       this.sceneManager.fog.color,
       this.sceneManager.fog.density,
       this.sceneManager.nightFactor,
-      this.sceneManager.duskFactor
+      this.sceneManager.duskFactor,
+      focusPos
     );
 
     this.sceneManager.render();

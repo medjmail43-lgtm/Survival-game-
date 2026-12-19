@@ -10,6 +10,7 @@ export class WaterSystem {
   private readonly mistPoints: THREE.Points;
   private readonly mistBase: Float32Array;
   private readonly mistCount = 90;
+  private dockLight: THREE.PointLight | null = null;
 
   constructor(terrain: TerrainManager, textures: ProceduralTextureSet) {
     // Build lake surface slightly wider than basin so shoreline tucks cleanly under terrain
@@ -292,6 +293,7 @@ export class WaterSystem {
     const dockLight = new THREE.PointLight('#ffbd6a', 6.5, 16, 1.8);
     dockLight.position.set(35.35, deckY + 1.25, 10.72);
     pier.add(dockLight);
+    this.dockLight = dockLight;
 
     this.group.add(pier);
   }
@@ -304,7 +306,8 @@ export class WaterSystem {
     fogColor: THREE.Color,
     fogDensity: number,
     nightFactor = 0,
-    duskFactor = 0
+    duskFactor = 0,
+    playerPos?: THREE.Vector3
   ): void {
     this.waterMaterial.uniforms.uTime.value = elapsed;
     this.waterMaterial.uniforms.uSunDir.value.copy(sunDir);
@@ -324,6 +327,18 @@ export class WaterSystem {
     wfTop.set('#6aaab8').lerp(new THREE.Color('#1f3854'), nightFactor * 0.78);
     wfFoam.set('#deeff4').lerp(new THREE.Color('#5a7ba3'), nightFactor * 0.72);
     this.waterfallMaterial.uniforms.uTime.value = elapsed;
+
+    // Disable dock point light and skip waterfall mist CPU updates when player is far away
+    if (this.dockLight && playerPos) {
+      const dPier = (35.35 - playerPos.x) * (35.35 - playerPos.x) + (10.72 - playerPos.z) * (10.72 - playerPos.z);
+      this.dockLight.visible = dPier < 42 * 42;
+    }
+
+    if (playerPos) {
+      const dWf = (66 - playerPos.x) * (66 - playerPos.x) + (-20 - playerPos.z) * (-20 - playerPos.z);
+      this.mistPoints.visible = dWf < 90 * 90;
+      if (!this.mistPoints.visible) return;
+    }
 
     const attr = this.mistPoints.geometry.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < this.mistCount; i++) {

@@ -338,7 +338,15 @@ export class CreatureManager {
 
       const dx = playerPos.x - cr.pos.x;
       const dz = playerPos.z - cr.pos.z;
-      const distToPlayer = Math.hypot(dx, dz);
+      const distSq = dx * dx + dz * dz;
+      const distToPlayer = Math.sqrt(distSq);
+
+      // Cull rendering & heavy animation for distant creatures to save mobile CPU/GPU
+      cr.mesh.visible = distSq < 92 * 92;
+      if (distSq > 72 * 72) {
+        continue;
+      }
+
       const aggroRange = cr.kind === 'night_stalker' ? 16 + nightFactor * 10 : 18;
       const leashRange = 36;
 
@@ -383,18 +391,19 @@ export class CreatureManager {
       cr.mesh.position.copy(cr.pos);
       cr.mesh.rotation.y = cr.yaw;
 
-      // Procedural leg swing & wing flap
-      if (cr.kind === 'night_stalker') {
-        cr.legs.forEach((leg, i) => {
-          leg.rotation.x = Math.sin(cr.walkPhase + (i % 2 === 0 ? 0 : Math.PI)) * 0.48;
-        });
-      } else {
-        // First two items are wings
-        const flap = Math.sin(cr.walkPhase * 1.4) * 0.25;
-        if (cr.legs[0]) cr.legs[0].rotation.z = 0.55 + flap;
-        if (cr.legs[1]) cr.legs[1].rotation.z = -0.55 - flap;
-        for (let i = 2; i < cr.legs.length; i++) {
-          cr.legs[i].rotation.x = Math.sin(cr.walkPhase + (i % 2 === 0 ? 0 : Math.PI)) * 0.36;
+      // Procedural leg swing & wing flap only when reasonably close to camera
+      if (distSq < 54 * 54) {
+        if (cr.kind === 'night_stalker') {
+          cr.legs.forEach((leg, i) => {
+            leg.rotation.x = Math.sin(cr.walkPhase + (i % 2 === 0 ? 0 : Math.PI)) * 0.48;
+          });
+        } else {
+          const flap = Math.sin(cr.walkPhase * 1.4) * 0.25;
+          if (cr.legs[0]) cr.legs[0].rotation.z = 0.55 + flap;
+          if (cr.legs[1]) cr.legs[1].rotation.z = -0.55 - flap;
+          for (let i = 2; i < cr.legs.length; i++) {
+            cr.legs[i].rotation.x = Math.sin(cr.walkPhase + (i % 2 === 0 ? 0 : Math.PI)) * 0.36;
+          }
         }
       }
     }

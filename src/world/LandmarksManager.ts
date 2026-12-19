@@ -951,13 +951,30 @@ export class LandmarksManager {
     this.group.add(g);
   }
 
-  public update(elapsed: number, nightFactor = 0): void {
+  public update(elapsed: number, nightFactor = 0, playerPos?: THREE.Vector3): void {
+    const px = playerPos ? playerPos.x : 0;
+    const pz = playerPos ? playerPos.z : 18;
+
     for (const relic of this.floatingRelics) {
+      const wp = relic.mesh.parent ? relic.mesh.parent.position : null;
+      const rx = relic.mesh.position.x + (wp ? wp.x : 0);
+      const rz = relic.mesh.position.z + (wp ? wp.z : 0);
+      if (playerPos && (rx - px) * (rx - px) + (rz - pz) * (rz - pz) > 72 * 72) continue;
       relic.mesh.position.y = relic.baseY + Math.sin(elapsed * 1.65 + relic.phase) * 0.2;
       relic.mesh.rotation.y = elapsed * 0.65 + relic.phase;
     }
+
     const nightBoost = 0.8 + nightFactor * 0.95;
     for (const item of this.glowLights) {
+      if (playerPos) {
+        const wp = item.light.parent ? item.light.parent.position : null;
+        const lx = item.light.position.x + (wp ? wp.x : 0);
+        const lz = item.light.position.z + (wp ? wp.z : 0);
+        const dSq = (lx - px) * (lx - px) + (lz - pz) * (lz - pz);
+        // Disable distant PointLights completely so mobile GPU never shades off-range lights
+        item.light.visible = dSq < 46 * 46;
+        if (!item.light.visible) continue;
+      }
       item.light.intensity =
         item.baseIntensity * nightBoost * (0.86 + Math.sin(elapsed * 2.4 + item.phase) * 0.14);
     }

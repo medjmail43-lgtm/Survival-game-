@@ -143,14 +143,24 @@ export class HarvestNodesManager {
     return { itemId: node.itemId, amount: node.amount, name: node.name };
   }
 
-  public update(dt: number): void {
+  public update(dt: number, playerPos?: THREE.Vector3): void {
+    const px = playerPos ? playerPos.x : 0;
+    const pz = playerPos ? playerPos.z : 18;
+    const cullSq = 58 * 58;
     for (const n of this.nodes) {
       if (!n.active) {
         n.respawnTimer -= dt;
         if (n.respawnTimer <= 0) {
           n.active = true;
-          n.mesh.visible = true;
+        } else {
+          continue;
         }
+      }
+      if (playerPos) {
+        const dSq = (n.pos.x - px) * (n.pos.x - px) + (n.pos.z - pz) * (n.pos.z - pz);
+        n.mesh.visible = dSq < cullSq;
+      } else {
+        n.mesh.visible = true;
       }
     }
   }

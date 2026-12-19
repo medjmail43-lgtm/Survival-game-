@@ -4,12 +4,11 @@ import {
   ArrowUp,
   Axe,
   Backpack,
-  ChevronDown,
-  ChevronUp,
   Compass,
   Flame,
   Hammer,
   Hand,
+  Layers,
   Pause,
   RotateCw,
   Square,
@@ -17,7 +16,6 @@ import {
   Volume2,
   VolumeX,
   Wind,
-  Layers,
 } from 'lucide-react';
 import {
   BUILD_PIECES,
@@ -39,7 +37,7 @@ interface HUDProps {
   onToggleMute: () => void;
   onOpenMap: () => void;
   onOpenInventory: () => void;
-  onToggleBuildMode: () => void;
+  onSelectAxe: () => void;
   onSelectBuildPiece: (piece: BuildPieceType) => void;
   onRotateBuild: () => void;
   onPrimaryAction: () => void;
@@ -89,13 +87,12 @@ export function HUD({
   onToggleMute,
   onOpenMap,
   onOpenInventory,
-  onToggleBuildMode,
+  onSelectAxe,
   onSelectBuildPiece,
   onRotateBuild,
   onPrimaryAction,
   onInteract,
 }: HUDProps) {
-  const [controlsCollapsed, setControlsCollapsed] = useState(false);
   const [sprintActive, setSprintActive] = useState(false);
   const [crouchActive, setCrouchActive] = useState(false);
   const joystickCenter = useRef<{ x: number; y: number } | null>(null);
@@ -113,7 +110,7 @@ export function HUD({
   const updateJoystick = (cx: number, cy: number) => {
     const c = joystickCenter.current;
     if (!c || !inputRef.current) return;
-    const maxR = 40;
+    const maxR = 38;
     let dx = cx - c.x;
     let dy = cy - c.y;
     const dist = Math.hypot(dx, dy);
@@ -182,8 +179,8 @@ export function HUD({
         />
       )}
 
-      {/* Top-Left GTA-style circular radar Minimap (clickable -> Full World Map) + compact vitals */}
-      <div className="absolute left-3 top-3 flex items-start gap-2.5">
+      {/* Top-Left GTA-style circular radar Minimap + compact HP/SP bars */}
+      <div className="absolute left-3 top-2.5 flex items-start gap-2.5">
         <Minimap
           mapUrl={mapUrl}
           playerX={hud.position.x}
@@ -192,10 +189,9 @@ export function HUD({
           onOpenFullMap={onOpenMap}
         />
 
-        {/* Compact HP/Stamina bars positioned neatly beside the radar */}
         <div
           className="mt-1 flex w-28 flex-col gap-1.5 rounded border border-white/12 p-2 sm:w-36"
-          style={{ backgroundColor: 'rgba(8, 12, 17, 0.64)' }}
+          style={{ backgroundColor: 'rgba(8, 12, 17, 0.66)' }}
         >
           <div>
             <div className="mb-0.5 flex items-center justify-between font-mono text-[9px] text-[#ebe6dc]/75">
@@ -236,8 +232,8 @@ export function HUD({
         </div>
       </div>
 
-      {/* Top center compass ribbon (hidden on very narrow landscape widths if crowded) */}
-      <div className="absolute left-1/2 top-3 hidden w-[min(360px,42vw)] -translate-x-1/2 flex-col items-center md:flex">
+      {/* Top center compass ribbon (desktop/wide landscape) */}
+      <div className="absolute left-1/2 top-2.5 hidden w-[min(360px,42vw)] -translate-x-1/2 flex-col items-center md:flex">
         <div
           className="relative h-6 w-full overflow-hidden rounded border border-white/15"
           style={{ backgroundColor: 'rgba(8, 12, 17, 0.62)' }}
@@ -277,29 +273,15 @@ export function HUD({
         </div>
       </div>
 
-      {/* Top right icon-only utility buttons (NO manual Sun/Moon time toggle!) */}
-      <div className="pointer-events-auto absolute right-3 top-3 flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onToggleBuildMode}
-          aria-label="Toggle build mode"
-          title="Build Mode (B)"
-          className={`flex h-9 w-9 items-center justify-center rounded border transition-colors ${
-            hud.buildMode
-              ? 'border-[#e2b86f] bg-[#c9a461] text-[#0b1016]'
-              : 'border-white/15 text-[#ebe6dc]/85 hover:bg-white/10'
-          }`}
-          style={hud.buildMode ? undefined : { backgroundColor: 'rgba(8, 12, 17, 0.62)' }}
-        >
-          <Hammer className="h-4 w-4" />
-        </button>
+      {/* Top right clean utility cluster (Backpack, Mute, Pause — Axe/Build moved to bottom hotbar!) */}
+      <div className="pointer-events-auto absolute right-3 top-2.5 flex items-center gap-2">
         <button
           type="button"
           onClick={onOpenInventory}
           aria-label="Open backpack"
           title="Backpack (I / Tab)"
           className="relative flex h-9 w-9 items-center justify-center rounded border border-white/15 text-[#e2b86f] transition-colors hover:bg-white/10"
-          style={{ backgroundColor: 'rgba(8, 12, 17, 0.62)' }}
+          style={{ backgroundColor: 'rgba(8, 12, 17, 0.64)' }}
         >
           <Backpack className="h-4 w-4" />
           <span className="absolute -bottom-1 -right-1 rounded-sm bg-[#c9a461] px-1 font-mono text-[8px] font-bold text-[#0b1016]">
@@ -311,7 +293,7 @@ export function HUD({
           onClick={onToggleMute}
           aria-label={muted ? 'Unmute audio' : 'Mute audio'}
           className="flex h-9 w-9 items-center justify-center rounded border border-white/15 text-[#ebe6dc]/85 transition-colors hover:bg-white/10"
-          style={{ backgroundColor: 'rgba(8, 12, 17, 0.62)' }}
+          style={{ backgroundColor: 'rgba(8, 12, 17, 0.64)' }}
         >
           {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
         </button>
@@ -320,7 +302,7 @@ export function HUD({
           onClick={onPause}
           aria-label="Pause game"
           className="flex h-9 w-9 items-center justify-center rounded border border-white/15 text-[#ebe6dc]/85 transition-colors hover:bg-white/10"
-          style={{ backgroundColor: 'rgba(8, 12, 17, 0.62)' }}
+          style={{ backgroundColor: 'rgba(8, 12, 17, 0.64)' }}
         >
           <Pause className="h-4 w-4" />
         </button>
@@ -344,52 +326,12 @@ export function HUD({
       {hud.lootToast && (
         <div
           key={hud.lootToast.id}
-          className="pointer-events-none absolute left-1/2 top-[62%] flex -translate-x-1/2 items-center gap-2 rounded border border-[#c9a461]/45 px-3 py-1 text-xs font-medium text-[#f5efe2] shadow-lg"
+          className="pointer-events-none absolute left-1/2 top-[60%] flex -translate-x-1/2 items-center gap-2 rounded border border-[#c9a461]/45 px-3 py-1 text-xs font-medium text-[#f5efe2] shadow-lg"
           style={{ backgroundColor: 'rgba(8, 12, 17, 0.82)' }}
         >
           <ItemIcon itemId={hud.lootToast.itemId} className="h-4 w-4" />
           <span className="font-mono text-[#e2b86f]">+{hud.lootToast.amount}</span>
           <span>{ITEM_DEFS[hud.lootToast.itemId].name}</span>
-        </div>
-      )}
-
-      {/* Build Mode piece selector strip */}
-      {hud.buildMode && (
-        <div
-          className="pointer-events-auto absolute bottom-20 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-md border border-[#c9a461]/45 p-1.5 shadow-xl"
-          style={{ backgroundColor: 'rgba(8, 12, 17, 0.82)' }}
-        >
-          {BUILD_PIECES.map((bp) => {
-            const active = hud.activeBuildPiece === bp.id;
-            const costText = Object.entries(bp.cost)
-              .map(([k, v]) => `${v}${k[0].toUpperCase()}`)
-              .join(' ');
-            return (
-              <button
-                key={bp.id}
-                type="button"
-                onClick={() => onSelectBuildPiece(bp.id)}
-                title={`${bp.name} (${costText})`}
-                className={`flex flex-col items-center justify-center rounded px-2.5 py-1 text-[9px] transition-colors ${
-                  active
-                    ? 'bg-[#c9a461] text-[#0b1016]'
-                    : 'text-[#ebe6dc]/80 hover:bg-white/10'
-                }`}
-              >
-                <BuildPieceIcon piece={bp.id} className="h-4 w-4" />
-                <span className="mt-0.5 font-mono text-[8px] opacity-85">{costText}</span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={onRotateBuild}
-            aria-label="Rotate piece"
-            title="Rotate (R)"
-            className="ml-1 flex h-9 w-9 items-center justify-center rounded border border-white/20 text-[#e2b86f] hover:bg-white/10"
-          >
-            <RotateCw className="h-4 w-4" />
-          </button>
         </div>
       )}
 
@@ -402,53 +344,84 @@ export function HUD({
         />
       </div>
 
-      {/* Contextual look prompt when targeting trees, herbs, fishing water, creatures, or landmarks */}
+      {/* Contextual look prompt when targeting trees, herbs, water, creatures, or landmarks */}
       {hud.lookPrompt && (
         <div
-          className="absolute left-1/2 top-[56%] -translate-x-1/2 whitespace-nowrap rounded border border-white/15 px-3 py-1 text-[11px] tracking-wide text-[#f0e6cf]"
+          className="absolute left-1/2 top-[54%] -translate-x-1/2 whitespace-nowrap rounded border border-white/15 px-3 py-1 text-[10px] tracking-wide text-[#f0e6cf] sm:text-[11px]"
           style={{ backgroundColor: 'rgba(8, 12, 17, 0.72)' }}
         >
           {hud.lookPrompt}
         </div>
       )}
 
-      {/* Desktop bottom-center collapsible controls bar */}
-      {!showTouchControls && !hud.buildMode && (
-        <div className="pointer-events-auto absolute bottom-4 left-1/2 hidden -translate-x-1/2 flex-col items-center md:flex">
+      {/* FORTNITE / MINECRAFT-STYLE BOTTOM HORIZONTAL HOTBAR (Axe + Build Tools) */}
+      <div className="pointer-events-auto absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-lg border border-[#c9a461]/35 p-1 shadow-2xl sm:bottom-4 sm:gap-1.5 sm:p-1.5"
+        style={{ backgroundColor: 'rgba(8, 12, 17, 0.78)' }}
+      >
+        {/* Slot 1: Starting Forged Axe */}
+        <button
+          type="button"
+          onClick={onSelectAxe}
+          aria-label="Equip Axe"
+          title="Forged Axe (1)"
+          className={`relative flex h-10 w-10 flex-col items-center justify-center rounded border transition-transform active:scale-95 sm:h-11 sm:w-11 ${
+            !hud.buildMode
+              ? 'border-[#f0cf82] bg-[#c9a461]/30 text-[#ffe08c] shadow-inner'
+              : 'border-white/12 bg-black/30 text-[#ebe6dc]/75 hover:bg-white/10'
+          }`}
+        >
+          <span className="absolute left-1 top-0.5 font-mono text-[8px] opacity-60">1</span>
+          <Axe className="h-4 w-4 sm:h-5 sm:w-5" />
+        </button>
+
+        {/* Slots 2-6: Build Pieces (Wall, Floor, Ramp, Campfire, Torch) */}
+        {BUILD_PIECES.map((bp, idx) => {
+          const isSelected = hud.buildMode && hud.activeBuildPiece === bp.id;
+          const costShort = Object.entries(bp.cost)
+            .map(([k, v]) => `${v}${k[0].toUpperCase()}`)
+            .join('');
+          return (
+            <button
+              key={bp.id}
+              type="button"
+              onClick={() => onSelectBuildPiece(bp.id)}
+              aria-label={`Build ${bp.name}`}
+              title={`${bp.name} (${idx + 2})`}
+              className={`relative flex h-10 w-10 flex-col items-center justify-center rounded border transition-transform active:scale-95 sm:h-11 sm:w-11 ${
+                isSelected
+                  ? 'border-[#4de38f] bg-[#246142]/55 text-[#88f5b8] shadow-inner'
+                  : 'border-white/12 bg-black/30 text-[#ebe6dc]/75 hover:bg-white/10'
+              }`}
+            >
+              <span className="absolute left-1 top-0.5 font-mono text-[8px] opacity-55">
+                {idx + 2}
+              </span>
+              <BuildPieceIcon piece={bp.id} className="h-4 w-4" />
+              <span className="mt-0.5 font-mono text-[7px] leading-none opacity-80">
+                {costShort}
+              </span>
+            </button>
+          );
+        })}
+
+        {/* Rotate Build Piece Button (appears seamlessly inside hotbar when building) */}
+        {hud.buildMode && (
           <button
             type="button"
-            onClick={() => setControlsCollapsed((v) => !v)}
-            className="mb-1 flex items-center gap-1 rounded-t border border-b-0 border-white/12 px-2.5 py-0.5 text-[10px] text-[#ebe6dc]/70 hover:text-white"
-            style={{ backgroundColor: 'rgba(8, 12, 17, 0.6)' }}
+            onClick={onRotateBuild}
+            aria-label="Rotate build piece"
+            title="Rotate (R)"
+            className="ml-0.5 flex h-10 w-9 items-center justify-center rounded border border-[#e2b86f]/50 bg-black/40 text-[#e2b86f] active:scale-95 sm:h-11 sm:w-10"
           >
-            {controlsCollapsed ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-            <span>{controlsCollapsed ? 'Controls' : 'Hide'}</span>
+            <RotateCw className="h-4 w-4" />
           </button>
-          {!controlsCollapsed && (
-            <div
-              className="flex items-center gap-2.5 whitespace-nowrap rounded border border-white/12 px-3.5 py-1.5 text-[10px] text-[#ebe6dc]/78"
-              style={{ backgroundColor: 'rgba(8, 12, 17, 0.64)' }}
-            >
-              <span><strong className="font-mono text-[#e2b86f]">WASD</strong> Move</span>
-              <span>·</span>
-              <span><strong className="font-mono text-[#e2b86f]">Click/F</strong> Axe</span>
-              <span>·</span>
-              <span><strong className="font-mono text-[#e2b86f]">E</strong> Gather/Fish</span>
-              <span>·</span>
-              <span><strong className="font-mono text-[#e2b86f]">B</strong> Build</span>
-              <span>·</span>
-              <span><strong className="font-mono text-[#e2b86f]">I</strong> Bag</span>
-              <span>·</span>
-              <span><strong className="font-mono text-[#e2b86f]">M</strong> Map</span>
-            </div>
-          )}
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Desktop bottom-right minimal coordinates */}
       {!showTouchControls && (
         <div
-          className="absolute bottom-4 right-4 hidden items-center gap-2 rounded border border-white/12 px-3 py-1.5 text-[11px] text-[#ebe6dc]/70 sm:flex"
+          className="absolute bottom-4 right-4 hidden items-center gap-2 rounded border border-white/12 px-3 py-1.5 text-[11px] text-[#ebe6dc]/70 lg:flex"
           style={{ backgroundColor: 'rgba(8, 12, 17, 0.6)' }}
         >
           <Compass className="h-3.5 w-3.5 text-[#6ec4c7]" />
@@ -464,7 +437,7 @@ export function HUD({
           {/* Left-thumb directional joystick */}
           <div
             aria-label="Movement joystick"
-            className="pointer-events-auto absolute bottom-5 left-6 flex h-28 w-28 items-center justify-center rounded-full border border-white/25"
+            className="pointer-events-auto absolute bottom-5 left-5 flex h-24 w-24 items-center justify-center rounded-full border border-white/25 sm:h-28 sm:w-28"
             style={{ backgroundColor: 'rgba(8, 12, 17, 0.42)' }}
             onTouchStart={handleJoystickStart}
             onTouchMove={(e) => {
@@ -474,25 +447,25 @@ export function HUD({
             onTouchEnd={handleJoystickEnd}
             onTouchCancel={handleJoystickEnd}
           >
-            <div className="pointer-events-none absolute top-2 h-1.5 w-1.5 rotate-45 border-l border-t border-white/40" />
-            <div className="pointer-events-none absolute bottom-2 h-1.5 w-1.5 rotate-45 border-b border-r border-white/40" />
-            <div className="pointer-events-none absolute left-2 h-1.5 w-1.5 rotate-45 border-b border-l border-white/40" />
-            <div className="pointer-events-none absolute right-2 h-1.5 w-1.5 rotate-45 border-r border-t border-white/40" />
+            <div className="pointer-events-none absolute top-1.5 h-1.5 w-1.5 rotate-45 border-l border-t border-white/40" />
+            <div className="pointer-events-none absolute bottom-1.5 h-1.5 w-1.5 rotate-45 border-b border-r border-white/40" />
+            <div className="pointer-events-none absolute left-1.5 h-1.5 w-1.5 rotate-45 border-b border-l border-white/40" />
+            <div className="pointer-events-none absolute right-1.5 h-1.5 w-1.5 rotate-45 border-r border-t border-white/40" />
             <div
-              className="flex h-11 w-11 items-center justify-center rounded-full border border-[#f5e3ba]/60 shadow-lg"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#f5e3ba]/60 shadow-lg"
               style={{
                 backgroundColor: 'rgba(201, 164, 97, 0.82)',
                 transform: `translate(${knobOffset.x}px, ${knobOffset.y}px)`,
               }}
             >
-              <div className="h-3 w-3 rounded-full bg-[#0b1016]/50" />
+              <div className="h-2.5 w-2.5 rounded-full bg-[#0b1016]/50" />
             </div>
           </div>
 
           {/* Right-thumb arc of crisp graphical icon-only action buttons (ZERO text labels!) */}
-          <div className="pointer-events-auto absolute bottom-5 right-6 flex flex-col items-end gap-2.5">
+          <div className="pointer-events-auto absolute bottom-5 right-5 flex flex-col items-end gap-2">
             {/* Upper row: Gather/Fish + Axe/Place */}
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 aria-label="Gather or Fish"
@@ -500,7 +473,7 @@ export function HUD({
                   e.preventDefault();
                   onInteract();
                 }}
-                className="flex h-12 w-12 items-center justify-center rounded-full border border-[#6ec4c7]/60 text-[#6ec4c7] shadow-lg active:scale-95"
+                className="flex h-11 w-11 items-center justify-center rounded-full border border-[#6ec4c7]/60 text-[#6ec4c7] shadow-lg active:scale-95"
                 style={{ backgroundColor: 'rgba(8, 12, 17, 0.62)' }}
               >
                 <Hand className="h-5 w-5" />
@@ -512,15 +485,15 @@ export function HUD({
                   e.preventDefault();
                   onPrimaryAction();
                 }}
-                className={`flex h-14 w-14 items-center justify-center rounded-full border shadow-lg active:scale-95 ${
+                className={`flex h-13 w-13 items-center justify-center rounded-full border shadow-lg active:scale-95 ${
                   hud.buildMode
                     ? 'border-[#4de38f]/80 text-[#4de38f]'
                     : 'border-[#e2b86f]/75 text-[#f5e3ba]'
                 }`}
                 style={{
                   backgroundColor: hud.buildMode
-                    ? 'rgba(26, 78, 52, 0.68)'
-                    : 'rgba(130, 74, 34, 0.62)',
+                    ? 'rgba(26, 78, 52, 0.72)'
+                    : 'rgba(130, 74, 34, 0.64)',
                 }}
               >
                 {hud.buildMode ? <Hammer className="h-6 w-6" /> : <Axe className="h-6 w-6" />}
@@ -528,7 +501,7 @@ export function HUD({
             </div>
 
             {/* Lower row: Crouch + Sprint + Jump */}
-            <div className="flex items-end gap-2.5">
+            <div className="flex items-end gap-2">
               <button
                 type="button"
                 aria-label="Crouch"
@@ -540,14 +513,14 @@ export function HUD({
                     return next;
                   });
                 }}
-                className={`flex h-11 w-11 items-center justify-center rounded-full border transition-colors ${
+                className={`flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${
                   crouchActive
                     ? 'border-[#e2b86f] bg-[#c9a461]/80 text-[#0b1016]'
                     : 'border-white/25 text-[#ebe6dc]'
                 }`}
                 style={crouchActive ? undefined : { backgroundColor: 'rgba(8, 12, 17, 0.56)' }}
               >
-                <ArrowDownToLine className="h-5 w-5" />
+                <ArrowDownToLine className="h-4 w-4" />
               </button>
 
               <button
@@ -561,14 +534,14 @@ export function HUD({
                     return next;
                   });
                 }}
-                className={`flex h-11 w-11 items-center justify-center rounded-full border transition-colors ${
+                className={`flex h-10 w-10 items-center justify-center rounded-full border transition-colors ${
                   sprintActive
                     ? 'border-[#e2b86f] bg-[#c9a461]/80 text-[#0b1016]'
                     : 'border-white/25 text-[#ebe6dc]'
                 }`}
                 style={sprintActive ? undefined : { backgroundColor: 'rgba(8, 12, 17, 0.56)' }}
               >
-                <Wind className="h-5 w-5" />
+                <Wind className="h-4 w-4" />
               </button>
 
               <button
@@ -585,7 +558,7 @@ export function HUD({
                 onTouchCancel={() => {
                   if (inputRef.current) inputRef.current.touch.jump = false;
                 }}
-                className="flex h-14 w-14 items-center justify-center rounded-full border border-[#e2b86f]/70 text-[#f5efe2] shadow-lg active:scale-95"
+                className="flex h-13 w-13 items-center justify-center rounded-full border border-[#e2b86f]/70 text-[#f5efe2] shadow-lg active:scale-95"
                 style={{ backgroundColor: 'rgba(201, 164, 97, 0.34)' }}
               >
                 <ArrowUp className="h-6 w-6 stroke-[2.4]" />

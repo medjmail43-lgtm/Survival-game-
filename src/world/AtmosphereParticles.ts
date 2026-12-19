@@ -12,9 +12,10 @@ export class AtmosphereParticles {
   private readonly points: THREE.Points;
   private readonly basePositions: Float32Array;
   private readonly phases: Float32Array;
-  private readonly count = 240;
+  private readonly count: number;
 
-  constructor(terrain: TerrainManager, textures: ProceduralTextureSet) {
+  constructor(terrain: TerrainManager, textures: ProceduralTextureSet, isMobile = false) {
+    this.count = isMobile ? 100 : 210;
     const rng = new SeededRandom(8080);
     const positions = new Float32Array(this.count * 3);
     const colors = new Float32Array(this.count * 3);
@@ -81,7 +82,12 @@ export class AtmosphereParticles {
     this.group.add(this.points);
   }
 
-  public update(elapsed: number): void {
+  public update(elapsed: number, playerPos?: THREE.Vector3): void {
+    if (playerPos) {
+      const distSq = (playerPos.x + 12) * (playerPos.x + 12) + (playerPos.z + 8) * (playerPos.z + 8);
+      this.points.visible = distSq < 105 * 105;
+      if (!this.points.visible) return;
+    }
     const pos = this.points.geometry.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < this.count; i++) {
       const p = this.phases[i];
